@@ -1,8 +1,23 @@
+import numpy as np
 import albumentations as A
 from albumentations.pytorch import ToTensorV2
 
+from torch.utils.data import DataLoader, random_split
+
 import torchvision.datasets as datasets
 from modules.utils import get_path
+
+
+class Transforms:
+    def __init__(self, img_size):
+        self.transforms = A.Compose(
+            [A.Resize(img_size, img_size),
+             A.Normalize(mean=[0.485, 0.456, 0.406],
+                         std=[0.229, 0.224, 0.225],),
+             ToTensorV2()])
+
+    def __call__(self, img, *args, **kwags):
+        return self.transforms(image=np.array(img))['image']
 
 
 def load_dataset(cfg):
@@ -10,63 +25,73 @@ def load_dataset(cfg):
     # Getting data workspace
     data_path = get_path('data')
 
-    transform = data_aug_seq(0, cfg.MODEL.IMAGE_SIZE)
-
     if cfg.DATASET.NAME.lower() == 'gtsrb':
 
-        train = datasets.GTSRB(
-            root=data_path,
-            transform=transform,
-            split='train',
-            download=True)
+        data_path += "gtsrb/"
 
-        valid = datasets.GTSRB(
-            split='valid',
-            transform=transform,
-            root=data_path,
-            download=True)
+        # Create train dataset
+        train_dataset = datasets.ImageFolder(
+            data_path + 'train/',
+            transform=Transforms(cfg.MODEL.IMAGE_SIZE)
+        )
 
-        test = datasets.GTSRB(
-            split='valid',
-            transform=transform,
-            root=data_path,
-            download=True)
+        # Create valid from original train
+        split_size = 1.0 - cfg.SOLVER.VALID_SIZE
+        train_size = int(split_size * len(train_dataset))
+        valid_size = len(train_dataset) - train_size
+
+        # Create valid dataset
+        train_dataset, valid_dataset = random_split(train_dataset,
+                                                    [train_size, valid_size])
+
+        # Create test dataset
+        test_dataset = datasets.ImageFolder(
+            data_path + 'test/',
+            transform=Transforms(cfg.MODEL.IMAGE_SIZE)
+        )
 
         dataset = {}
-        dataset["train"] = train
-        dataset["valid"] = valid
-        dataset["test"] = test
+        dataset["train"] = train_dataset
+        dataset["valid"] = valid_dataset
+        dataset["test"] = test_dataset
 
+    elif cfg.DATASET.NAME.lower() == 'lisa':
+        pass
     else:
         raise ValueError(f"The dataset {cfg.DATASET.NAME} doesn't exists")
 
-    return
+    return dataset
 
 
+def load_dataloaders(dataset, cfg):
 
-def data_aug_seq(sequence_type, img_resize):
+    train_dataloader = DataLoader(
+        dataset=dataset["train"],
+        batch_size=cfg.SOLVER.BATCH_SIZE,
+        num_workers=cfg.SOLVER.NUM_WORKERS,
+        drop_last=False,
+        shuffle=True,
+    )
 
-    if sequence_type == 0:
+    valid_dataloader = DataLoader(
+        dataset=dataset["valid"],
+        batch_size=cfg.SOLVER.BATCH_SIZE,
+        num_workers=cfg.SOLVER.NUM_WORKERS,
+        drop_last=False,
+        shuffle=True,
+    )
 
-        transform = A.Compose(
-            [
-                A.Resize(width=img_resize, height=img_resize),
-                ToTensorV2()
-            ]
-        )
-    elif sequence_type == 1:
-        transform = A.Compose(
-            [
-                A.Resize(width=img_resize, height=img_resize),
-                A.Normalize(
-                    mean=[0.485, 0.456, 0.406],
-                    std=[0.229, 0.224, 0.225],
-                ),
-                ToTensorV2()
-            ]
-        )
+    test_dataloader = DataLoader(
+        dataset=dataset["test"],
+        batch_size=cfg.SOLVER.BATCH_SIZE,
+        num_workers=cfg.SOLVER.NUM_WORKERS,
+        drop_last=False,
+        shuffle=True,
+    )
 
-    else:
-        raise ValueError(f"sequence type {sequence_type} doesn't exists")
+    dataloaders = {}
+    dataloaders["train"] = train_dataloader
+    dataloaders["valid"] = valid_dataloader
+    dataloaders["test"] = test_dataloader
 
-    return transform
+    return dataloaders
