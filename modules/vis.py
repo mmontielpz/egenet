@@ -1,5 +1,7 @@
 import pathmagic
 
+import math
+
 import seaborn as sns
 import matplotlib.pyplot as plt
 
@@ -28,13 +30,13 @@ def plot_config(plot_cfg=None):
             'font.weight': "normal",
             'axes.labelweight': "normal",
             'lines.markersize': 2,
-            'axes.labelsize': 10.5,
-            'xtick.labelsize': 8,
-            'ytick.labelsize': 8,
+            'axes.labelsize': 12,
+            'xtick.labelsize': 12,
+            'ytick.labelsize': 12,
             'legend.fontsize': 10,
             'legend.title_fontsize': 10,
             'text.usetex': True,
-            'figure.figsize': [10, 10],
+            'figure.figsize': [8, 8],
             'figure.dpi': 96
         }
 
@@ -50,7 +52,41 @@ def show_sample(img, label, ax=None):
     ax.grid(False)
     ax.set_xticks([])
     ax.set_yticks([])
+    ax.set_xlabel(label)
 
     ax.imshow(img)
 
+    plt.show()
+
+
+def show_batch(n_samples, samples, ax=None):
+
+    # Get nrows and ncols
+    n_elements = int(math.sqrt(n_samples))
+
+    # Check if n_elements are odd or even
+    if not (n_elements % 2) == 0:
+        raise ValueError("{n_samples} is not odd number")
+
+    if not samples:
+        raise ValueError("{samples} is empty")
+
+    if not ax:
+        fig, axes = plt.subplots(nrows=n_elements, ncols=n_elements)
+
+    for ax, sample in zip(axes.flat, samples):
+
+        # Get img and label of sample
+        x, y = sample
+
+        # Configure axes
+        ax.grid(False)
+        ax.set_xticks([])
+        ax.set_yticks([])
+        ax.set_xlabel(y)
+
+        # Add im show
+        ax.imshow(x)
+
+    # Show Batch
     plt.show()

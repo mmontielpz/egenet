@@ -1,6 +1,7 @@
 import pathmagic
 
 import torch
+import random
 import numpy as np
 import albumentations as A
 from albumentations.pytorch import ToTensorV2
@@ -8,7 +9,9 @@ from albumentations.pytorch import ToTensorV2
 from torch.utils.data import DataLoader, random_split
 
 import torchvision.datasets as datasets
-from modules.utils import get_path
+from modules.utils import (
+    get_path, map_classes
+)
 
 assert pathmagic
 
@@ -25,6 +28,18 @@ class Transforms:
         return self.transforms(image=np.array(img))['image']
 
 
+def get_num_classes(dataset_name):
+
+    if dataset_name.lower() == 'gtsrb':
+        num_classes = 43
+    elif dataset_name.lower() == 'lisa':
+        num_classes = 18
+    else:
+        raise ValueError(f"{dataset_name} doesn't exists")
+
+    return num_classes
+
+
 def get_sample(data, idx, show=True):
     x, y = data[idx]
 
@@ -34,6 +49,32 @@ def get_sample(data, idx, show=True):
         x = np.array(x)
 
     return x, y
+
+
+def get_random_samples(dataset_name, data, n_samples):
+
+    # Get num of classes
+    num_classes = get_num_classes(dataset_name)
+
+    # Get random list of idxs
+    random_idxs = random.sample(range(0, num_classes), n_samples)
+
+    rand_samples = []
+    for idx in random_idxs:
+
+        # Get sample
+        x, y = get_sample(data, idx)
+
+        # Map class label
+        y = map_classes(dataset_name, y)
+
+        # Create new sample
+        sample = (x, y)
+
+        # Add new sample
+        rand_samples.append(sample)
+
+    return rand_samples
 
 
 def inv_norm(tensor):
