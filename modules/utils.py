@@ -1,4 +1,19 @@
+import pathmagic
+
+import os
+import shutil
 import pathlib
+import pandas as pd
+
+assert pathmagic
+
+
+def make_directory(path):
+    try:
+        os.mkdir(path)
+        return True
+    except Exception:
+        return False
 
 
 def get_path(path_name):
@@ -7,3 +22,52 @@ def get_path(path_name):
     workspace_path = str(workspace_path)
     workspace_path = workspace_path + '/' + path_name + '/'
     return workspace_path
+
+
+def get_gtsrb_data():
+
+    # Get data path
+    data_path = get_path('data')
+    data_path += 'gtsrb/'
+    test_path = data_path + 'test/'
+
+    # Read csv
+    csv_file = data_path + "gt_test.csv"
+    data_frame = pd.read_csv(csv_file, sep=";", engine='python')
+
+    # print(data_frame.columns)
+
+    # Get max and min class num ids
+    min_class_id = data_frame["ClassId"].min()
+    max_class_id = data_frame["ClassId"].max()
+
+    for class_id in range(min_class_id, max_class_id+1):
+
+        # Create class path
+        class_path = test_path + str(class_id) + '/'
+        # class_path = test_path + str(class_id)
+        make_directory(class_path)
+
+        class_samples = data_frame.loc[data_frame['ClassId'] == class_id]
+
+        # Get filename column
+        filenames = class_samples["Filename"].tolist()
+
+        # Add origin path
+        orig_files = [test_path + f for f in filenames]
+        # mov_files = [class_path + f for f in filenames]
+
+        # Move files
+        for f in orig_files:
+
+            # Get filename
+            mov_f = os.path.basename(f)
+
+            # Mov files
+            shutil.move(f, class_path + mov_f)
+
+            # Logging
+            print(f"[INFO] Move file {f} for class {class_id}")
+
+# Test functions
+# get_gtsrb_data()

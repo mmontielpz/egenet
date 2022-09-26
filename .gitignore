@@ -130,3 +130,7 @@ dmypy.json
 
 # Adding directories
 data/
+
+# Adding files
+*.csv
+*.ppm
