@@ -1,3 +1,6 @@
+import pathmagic
+
+import torch
 import numpy as np
 import albumentations as A
 from albumentations.pytorch import ToTensorV2
@@ -6,6 +9,8 @@ from torch.utils.data import DataLoader, random_split
 
 import torchvision.datasets as datasets
 from modules.utils import get_path
+
+assert pathmagic
 
 
 class Transforms:
@@ -18,6 +23,26 @@ class Transforms:
 
     def __call__(self, img, *args, **kwags):
         return self.transforms(image=np.array(img))['image']
+
+
+def get_sample(data, idx, show=True):
+    x, y = data[idx]
+
+    if show:
+        x = inv_norm(x)
+        x = torch.permute(x, (1, 2, 0))
+        x = np.array(x)
+
+    return x, y
+
+
+def inv_norm(tensor):
+    mean = (0.485, 0.456, 0.406)
+    std = (0.229, 0.224, 0.225)
+
+    for t, m, s in zip(tensor, mean, std):
+        t.mul_(s).add_(m)
+    return tensor
 
 
 def load_dataset(cfg):
