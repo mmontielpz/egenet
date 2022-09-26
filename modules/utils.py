@@ -5,6 +5,8 @@ import shutil
 import pathlib
 import pandas as pd
 
+from config import map_gtrsb_id
+
 assert pathmagic
 
 
@@ -22,6 +24,20 @@ def get_path(path_name):
     workspace_path = str(workspace_path)
     workspace_path = workspace_path + '/' + path_name + '/'
     return workspace_path
+
+
+def map_classes(dataset_name, class_id):
+
+    if dataset_name.lower() == 'gtsrb':
+
+        class_name = map_gtrsb_id[class_id]
+
+    elif dataset_name.lower() == 'lisa':
+        pass
+    else:
+        raise ValueError(f"{dataset_name} doesn't exists")
+
+    return class_name
 
 
 def get_gtsrb_data():

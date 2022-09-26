@@ -11,16 +11,16 @@ def plot_config(plot_cfg=None):
     Function to set plotting configuration
     """
 
+    sns.set_theme()
+    sns.despine()
+    sns.set_context("paper")
+    plt.tight_layout()
+
     # For check params
     # print(plt.rcParams.keys())
 
     if not plot_cfg:
         # Set default configuration
-
-        sns.set_theme()
-        sns.despine()
-        sns.set_context("paper")
-        plt.tight_layout()
 
         plot_cfg = {
             # 'backend': 'wxAgg',
@@ -42,9 +42,14 @@ def plot_config(plot_cfg=None):
     plt.rcParams.update(plot_cfg)
 
 
-def plot_sample(img, ax=None):
+def show_sample(img, label, ax=None):
+
     if not ax:
         fig, ax = plt.subplots()
+
+    ax.grid(False)
+    ax.set_xticks([])
+    ax.set_yticks([])
 
     ax.imshow(img)
 
