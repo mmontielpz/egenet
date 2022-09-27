@@ -6,7 +6,7 @@ import pathlib
 import pickle
 import pandas as pd
 
-from config import map_gtrsb_id
+from config import map_gtsrb_class
 
 assert pathmagic
 
@@ -54,7 +54,7 @@ def map_classes(dataset_name, class_id):
 
     if dataset_name.lower() == 'gtsrb':
 
-        class_name = map_gtrsb_id[class_id]
+        class_name = map_gtsrb_class[class_id]
 
     elif dataset_name.lower() == 'lisa':
         pass
@@ -91,8 +91,6 @@ def count_samples(dataset_name, data_frame):
         classes[class_id] = len(class_samples)
 
     return classes
-
-
 
 
 def get_gtsrb_data():

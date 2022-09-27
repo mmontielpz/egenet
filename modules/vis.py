@@ -128,20 +128,22 @@ def plot_class_dist(dataset_name, class_samples, bar_w=0.75, ax=None):
     plt.show()
 
 
-def plot_losses(losses, fig_name, debug=True):
+def plot_losses(losses, fig_name, mode=True, debug=True):
 
     fig, axes = plt.subplots()
 
-    train_losses = losses["train_losses"]
-    valid_losses = losses["valid_losses"]
+    # Train
+    if mode:
+        train_losses = losses["train_losses"]
+        valid_losses = losses["valid_losses"]
 
-    train_loss = train_losses[-1]
-    train_loss = float(train_loss)
-    train_loss = round(train_loss, 4)
+        train_loss = train_losses[-1]
+        train_loss = float(train_loss)
+        train_loss = round(train_loss, 4)
 
-    valid_loss = valid_losses[-1]
-    valid_loss = float(valid_loss)
-    valid_loss = round(valid_loss, 4)
+        valid_loss = valid_losses[-1]
+        valid_loss = float(valid_loss)
+        valid_loss = round(valid_loss, 4)
 
     epochs = [epoch for epoch in range(1, len(train_losses) + 1)]
 
@@ -160,3 +162,29 @@ def plot_losses(losses, fig_name, debug=True):
     plt.draw()
     plt.savefig(fig_name, format='svg', dpi=300)
     plt.close(fig)
+
+
+def plot_classification(sample, prediction):
+
+    # Sets up our plot
+    plt.figure()
+    ax = plt.subplot(2, 1, 1)
+
+    # Get sample
+    img, title_ = sample
+
+    # Plot flower
+    plt.title(title_)
+    ax.imshow(img)
+
+    # Make prediction
+    top_probs, top_labels, top_classes = prediction
+    # top_probs = top_probs[0].detach().numpy()
+    top_probs = top_probs[0].cpu().numpy()
+
+    # Plot bar chart
+    plt.subplot(2, 1, 2)
+    sns.barplot(x=top_probs, y=top_classes, color=sns.color_palette()[0])
+    plt.show()
+
+    print(top_probs, top_labels, top_classes)

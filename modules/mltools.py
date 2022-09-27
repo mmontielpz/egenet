@@ -169,6 +169,29 @@ def load_dataloaders(dataset, cfg):
     return dataloaders
 
 
+def load_model(model, cfg):
+
+    # Freeze parameters
+    for param in model.parameters():
+        param.requires_grad = False
+
+    # Getting model path
+    train_path = get_path('train')
+
+    # Loading model checkpoint
+    model_ckp = train_path + cfg.MODEL.BACKBONE.NAME + ".pth"
+    model_ckp = torch.load(model_ckp, map_location="cpu")
+
+    # Loading class to idx
+    model.class_to_idx = model_ckp['class_to_idx']
+
+    # Getting state model dict
+    weights_model = model_ckp["state_dict"]
+    model.load_state_dict(weights_model)
+
+    return model
+
+
 def build_loss(cfg):
 
     if cfg.SOLVER.LOSS_FN.lower() == 'cross':
@@ -244,6 +267,42 @@ def one_epoch(params, mode):
         acc = acc / num_samples
 
         return model, epoch_loss, acc
+
+    else:
+
+        # Setting evaluation mode
+        model.eval()
+
+        for batch_idx, (x, y) in enumerate(loop):
+
+            # Send data to cuda
+            x, y = x.to(device), y.to(device)
+
+            with torch.no_grad():
+
+                # Model prediction output
+                y_pred = model(x)
+
+                # Compute loss
+                loss = loss_fn(y_pred, y)
+
+                # Compute accuracy
+                correct = torch.eq(
+                    torch.max(
+                        F.softmax(y_pred, dim=1), dim=1)[1], y).view(-1)
+                acc += torch.sum(correct).item()
+                num_samples += correct.shape[0]
+
+                # Getting batch loss
+                batch_loss += loss.item() * x.size(0)
+
+        # Calculate epoch loss
+        epoch_loss = batch_loss / len(dataloader.dataset)
+
+        # Compute Accuracy for epoch
+        acc = acc / num_samples
+
+        return epoch_loss, acc
 
 
 def training(params):
@@ -329,3 +388,33 @@ def training(params):
     dict_losses["valid_accs"] = valid_accs
 
     return dict_losses
+
+
+def testing(params):
+
+    num_epochs = params["num_epochs"]
+    dataloaders = params["dataloaders"]
+    params["dataloader"] = dataloaders["test"]
+
+    test_losses = []
+    test_acc = []
+
+    # Training and evaluation model
+    for epoch in range(num_epochs):
+
+        epoch += 1
+
+        # Getting model accuracy
+        loss, acc = one_epoch(params, False)
+
+        test_losses.append(loss)
+        test_acc.append(acc)
+
+        print(f'|Epoch {epoch} | Test Loss {loss}| Accuracy {acc}\n')
+
+    test_res = dict(
+        test_losses=test_losses,
+        test_acc=test_acc
+    )
+
+    return test_res
