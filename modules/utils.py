@@ -3,6 +3,7 @@ import pathmagic
 import os
 import shutil
 import pathlib
+import pickle
 import pandas as pd
 
 from config import map_gtrsb_id
@@ -16,6 +17,29 @@ def make_directory(path):
         return True
     except Exception:
         return False
+
+
+def pkl(file, objects, mode=False):
+    data = None
+
+    if mode:
+        # Open pickle file write bytes
+        pickle_file = open(file, "wb")
+
+        # Dumping pickle file
+        pickle.dump(objects, pickle_file)
+
+    else:
+        # Open pickle file read bytes
+        pickle_file = open(file, "rb")
+
+        # Load pickle data
+        data = pickle.load(pickle_file)
+
+    # Close pickle file
+    pickle_file.close()
+
+    return data
 
 
 def get_path(path_name):

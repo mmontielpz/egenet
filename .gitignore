@@ -130,7 +130,11 @@ dmypy.json
 
 # Adding directories
 data/
+train/
 
 # Adding files
 *.csv
 *.ppm
+*.pth
+*.pkl
+*.svg

@@ -126,3 +126,37 @@ def plot_class_dist(dataset_name, class_samples, bar_w=0.75, ax=None):
 
     ax.plot()
     plt.show()
+
+
+def plot_losses(losses, fig_name, debug=True):
+
+    fig, axes = plt.subplots()
+
+    train_losses = losses["train_losses"]
+    valid_losses = losses["valid_losses"]
+
+    train_loss = train_losses[-1]
+    train_loss = float(train_loss)
+    train_loss = round(train_loss, 4)
+
+    valid_loss = valid_losses[-1]
+    valid_loss = float(valid_loss)
+    valid_loss = round(valid_loss, 4)
+
+    epochs = [epoch for epoch in range(1, len(train_losses) + 1)]
+
+    plt.plot(epochs, train_losses, label='Train loss = ' + str(train_loss))
+    plt.plot(epochs, valid_losses, label='Valid loss = ' + str(valid_loss))
+
+    plt.grid(True)
+    plt.xlabel('Epoch')
+    plt.ylabel('Loss')
+    plt.title('Train and Eval losses')
+    plt.legend(loc="upper right")
+
+    if debug:
+        plt.show()
+
+    plt.draw()
+    plt.savefig(fig_name, format='svg', dpi=300)
+    plt.close(fig)

@@ -1,11 +1,17 @@
 import pathmagic
 
 import torch
+import torch.nn as nn
+import torch.cuda as cuda
+import torch.optim as optim
+import torch.nn.functional as F
 import random
 import numpy as np
+import pandas as pd
 import albumentations as A
 from albumentations.pytorch import ToTensorV2
 
+from tqdm import tqdm
 from torch.utils.data import DataLoader, random_split
 
 import torchvision.datasets as datasets
@@ -161,3 +167,165 @@ def load_dataloaders(dataset, cfg):
     dataloaders["test"] = test_dataloader
 
     return dataloaders
+
+
+def build_loss(cfg):
+
+    if cfg.SOLVER.LOSS_FN.lower() == 'cross':
+        loss_fn = nn.CrossEntropyLoss()
+    else:
+        raise ValueError(f"{cfg.SOLVER.LOSS_FN.lower()} don't found")
+
+    return loss_fn
+
+
+def build_optimizer(cfg, model):
+
+    if cfg.SOLVER.OPTIMIZER.lower() == 'adam':
+        optimizer = optim.Adam(model.parameters())
+    else:
+        raise ValueError(f"{cfg.SOLVER.OPTIMIZER} don't found")
+
+    return optimizer
+
+
+def one_epoch(params, mode):
+
+    dataloader = params["dataloader"]
+    model = params["model"]
+    device = params["device"]
+    loss_fn = params["loss_fn"]
+    optimizer = params["optimizer"]
+
+    loop = tqdm(dataloader, leave=True)
+
+    acc = 0.0
+    batch_loss = 0.0
+    epoch_loss = 0.0
+    num_samples = 0
+
+    # Train
+    if mode:
+
+        # Setting train mode
+        model.train()
+
+        for batch_idx, (x, y) in enumerate(loop):
+
+            # Clean gradietn
+            optimizer.zero_grad()
+
+            # Send data to cuda
+            x, y = x.to(device), y.to(device)
+
+            # Prediction
+            y_pred = model(x)
+
+            # Compute loss
+            loss = loss_fn(y_pred, y)
+
+            # Calculate accuracy
+            correct = torch.eq(
+                torch.max(
+                    F.softmax(y_pred, dim=1), dim=1)[1], y).view(-1)
+            acc += torch.sum(correct).item()
+            num_samples += correct.shape[0]
+
+            # Backwad
+            loss.backward()
+            optimizer.step()
+
+            batch_loss += loss.item() * x.size(0)
+
+        # Calculate epoc loss
+        epoch_loss = batch_loss / len(dataloader.dataset)
+
+        # Compute accuracy for epoch
+        acc = acc / num_samples
+
+        return model, epoch_loss, acc
+
+
+def training(params):
+
+    cols = ['epoch', 'epoch time', 'step execution time',
+            'train loss', 'valid loss']
+
+    df = pd.DataFrame(columns=cols)
+
+    # Create csv file
+    csv_name = "global_losses.csv"
+    csv_file = params["model_path"] + csv_name
+
+    # Write csv file
+    df.to_csv(csv_file, index=False)
+
+    model = params["model"]
+    num_epochs = params["num_epochs"]
+
+    dataloaders = params["dataloaders"]
+    train_loader = dataloaders["train"]
+    valid_loader = dataloaders["valid"]
+
+    train_tot_losses = []
+    valid_tot_losses = []
+    valid_accs = []
+
+    # Getting total steps
+    steps = len(train_loader)
+
+    # Training and evaluation model
+    for epoch in range(num_epochs):
+
+        epoch += 1
+
+        # Create CUDA Events to estimate training time
+        start_train = cuda.Event(enable_timing=True)
+        end_train = cuda.Event(enable_timing=True)
+
+        # Getting train losses
+        params["dataloader"] = train_loader
+
+        # Start training
+        start_train.record()
+        model, train_loss, _ = one_epoch(params, True)
+        end_train.record()
+
+        # Waits for everything to finish running
+        cuda.synchronize()
+
+        # Calculate total time per epoch
+        epoch_time = start_train.elapsed_time(end_train)
+
+        # Calculate total time per epoch
+        step_time = epoch_time / steps
+
+        # Rounding with four precision
+        epoch_time = round(epoch_time, 4)
+        step_time = round(step_time, 4)
+
+        # Getting valid losses
+        params["dataloader"] = valid_loader
+        model, valid_loss, acc = one_epoch(params, True)
+
+        # Adding losses
+        train_tot_losses.append(train_loss)
+        valid_tot_losses.append(valid_loss)
+        valid_accs.append(acc)
+
+        # Create new df and add data
+        df = pd.DataFrame([[epoch, epoch_time, step_time,
+                           train_loss, valid_loss]],
+                          columns=cols)
+
+        # Write to csv file
+        df.to_csv(csv_file, mode='a', header=False, index=False)
+
+        print(f'|Epoch {epoch} | Valid loss {valid_loss} | Accuracy: {acc}\n')
+
+    dict_losses = {}
+    dict_losses["train_losses"] = train_tot_losses
+    dict_losses["valid_losses"] = valid_tot_losses
+    dict_losses["valid_accs"] = valid_accs
+
+    return dict_losses
