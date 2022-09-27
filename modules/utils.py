@@ -40,6 +40,37 @@ def map_classes(dataset_name, class_id):
     return class_name
 
 
+def count_samples(dataset_name, data_frame):
+
+    if dataset_name.lower() == 'gtsrb':
+        column_label = 'ClassId'
+    elif dataset_name.lower() == 'lisa':
+        column_label = 'meh'
+    else:
+        raise ValueError(f"{dataset_name} doesn't found")
+
+    # Get samples by class id
+    min_class_id = data_frame[column_label].min()
+    max_class_id = data_frame[column_label].max()
+
+    classes = {}
+    # Count samples by class
+    for class_id in range(min_class_id, max_class_id+1):
+
+        # Get samples by class
+        class_samples = data_frame.loc[data_frame[column_label] == class_id]
+
+        # Append class samples
+        class_samples = class_samples[column_label].tolist()
+
+        # Get the numb of samples
+        classes[class_id] = len(class_samples)
+
+    return classes
+
+
+
+
 def get_gtsrb_data():
 
     # Get data path

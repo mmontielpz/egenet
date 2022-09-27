@@ -5,6 +5,9 @@ import math
 import seaborn as sns
 import matplotlib.pyplot as plt
 
+from modules.utils import map_classes
+
+
 assert pathmagic
 
 
@@ -85,8 +88,41 @@ def show_batch(n_samples, samples, ax=None):
         ax.set_yticks([])
         ax.set_xlabel(y)
 
-        # Add im show
+        # Add img show
         ax.imshow(x)
 
     # Show Batch
+    plt.show()
+
+
+def plot_class_dist(dataset_name, class_samples, bar_w=0.75, ax=None):
+
+    if len(class_samples) == 0:
+        raise ValueError("Empty class samples")
+
+    if not ax:
+        fig, ax = plt.subplots()
+
+    fig_title = 'Total classes and samples'
+    x_label = 'Classes'
+    y_label = 'Number of samples'
+
+    # Getting class keys
+    class_ids = list(class_samples.keys())
+    num_samples = list(class_samples.values())
+
+    # Convert class ids to class names
+    class_names = [map_classes(dataset_name, class_id) for class_id in class_ids]
+
+    ax.bar(class_ids, num_samples, align='center', width=bar_w)
+
+    # Set configuration
+    ax.xaxis.labelpad = 25
+    ax.set_title(fig_title)
+    ax.set_xlabel(x_label)
+    ax.set_ylabel(y_label)
+    ax.set_xticks(range(len(class_ids)))
+    ax.set_xticklabels(class_names, rotation='vertical')
+
+    ax.plot()
     plt.show()
