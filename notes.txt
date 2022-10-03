@@ -1,0 +1,11 @@
+https://debuggercafe.com/traffic-sign-recognition-using-pytorch-and-deep-learning/
+
+https://github.com/sovit-123/German-Traffic-Sign-Recognition-with-Deep-Learning
+
+https://github.com/surajmurthy/TSR_PyTorch/blob/main/Code/notebook_pytorch_classification_alexnetTS_v1.ipynb
+
+https://mailto-surajk.medium.com/a-tutorial-on-traffic-sign-classification-using-pytorch-dabc428909d7
+
+https://github.com/wolfapple/traffic-sign-recognition/blob/master/notebook.ipynb
+
+

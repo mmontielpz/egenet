@@ -235,7 +235,7 @@ def one_epoch(params, mode):
 
         for batch_idx, (x, y) in enumerate(loop):
 
-            # Clean gradietn
+            # Clean gradient
             optimizer.zero_grad()
 
             # Send data to cuda
@@ -254,7 +254,7 @@ def one_epoch(params, mode):
             acc += torch.sum(correct).item()
             num_samples += correct.shape[0]
 
-            # Backwad
+            # Backward
             loss.backward()
             optimizer.step()
 

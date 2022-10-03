@@ -2,12 +2,30 @@ import pathmagic
 import torch.nn as nn
 from modules.block import build_block, LinearBlock
 
+from torchvision import models
+
 assert pathmagic
 
 
 def build_backbone(cfg):
     if cfg.MODEL.BACKBONE.NAME.lower() == 'efficientnetv2':
         model = EfficientNetV2(cfg)
+
+    elif cfg.MODEL.BACKBONE.NAME.lower() == 'resnet18':
+
+        model = models.resnet18(weights='DEFAULT')
+
+        for name, param in model.named_parameters():
+            if("bn" not in name):
+                param.requires_grad = False
+
+        model.fc = nn.Sequential(
+            nn.Linear(model.fc.in_features, model.fc.in_features),
+            nn.ReLU(),
+            nn.Dropout(),
+            nn.Linear(model.fc.in_features,
+                      cfg.MODEL.BACKBONE.NUM_CLASSES),
+        )
     else:
         raise ValueError("This backbone doesn't exists")
 
