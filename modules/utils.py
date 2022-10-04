@@ -6,6 +6,8 @@ import pathlib
 import pickle
 import pandas as pd
 
+from sklearn.model_selection import train_test_split
+
 from config import map_gtsrb_class
 
 assert pathmagic
@@ -64,10 +66,24 @@ def map_classes(dataset_name, class_id):
     return class_name
 
 
+def get_num_classes(dataset_name):
+
+    if dataset_name.lower() == 'gtsrb':
+
+        num_classes = 43
+
+    elif dataset_name.lower() == 'lisa':
+        pass
+    else:
+        raise ValueError(f"{dataset_name} doesn't exists")
+
+    return num_classes
+
+
 def count_samples(dataset_name, data_frame):
 
     if dataset_name.lower() == 'gtsrb':
-        column_label = 'ClassId'
+        column_label = 'label'
     elif dataset_name.lower() == 'lisa':
         column_label = 'meh'
     else:
@@ -93,18 +109,216 @@ def count_samples(dataset_name, data_frame):
     return classes
 
 
-def get_gtsrb_data():
+def split_data(dataset_name, df, test_size):
+
+    # Get class list based from specific dataset
+    num_classes = get_num_classes(dataset_name)
+
+    # Create list
+    class_list = [class_id for class_id in range(0, num_classes)]
+
+    # For each class
+    train_list = []
+    test_list = []
+
+    for sign_class in class_list:
+
+        # Extract specific class
+        df_class = df.loc[df['label'] == sign_class]
+
+        # Splitting data
+        train_split, test_split = train_test_split(df_class,
+                                                   test_size=test_size,
+                                                   shuffle=True)
+        # Adding to splits list
+        train_list.append(train_split)
+        test_list.append(test_split)
+
+    # Merge train and test sets
+    train_set = pd.concat(train_list)
+    test_set = pd.concat(test_list)
+
+    print("[+] Splitting data into train and test sets")
+
+    return train_set, test_set
+
+
+def read_data():
+
+    data_path = get_path('data')
+    dataset_path = data_path + 'gtsrb/'
+    origin_path = dataset_path + 'train_old/'
+    output_path = dataset_path + 'train/'
+
+    # Get path content
+    anns = []
+    num_sample = 0
+    for file in os.listdir(origin_path):
+
+        # Get path file
+        path_file = os.path.join(origin_path, file)
+
+        # Validate if it is a directory
+        if os.path.isdir(path_file):
+
+            # For files in subfolder
+            for subfile in os.listdir(path_file):
+
+                # Get csv file
+                if subfile.endswith(".csv"):
+
+                    # Read csv file
+                    csv_file = path_file + '/' + subfile
+                    data_frame = pd.read_csv(csv_file,
+                                             sep=";",
+                                             engine='python')
+
+                    # Iterate data frame
+                    for idx, row in data_frame.iterrows():
+
+                        # Get sample name
+                        orig_f = row[0]
+
+                        # Get class id
+                        label = row[-1]
+
+                        # Create new sample name
+                        new_f = output_path + str(num_sample).zfill(5) + '.ppm'
+                        num_sample += 1
+
+                        # Move file to new path
+                        shutil.move(path_file + "/" + orig_f, new_f)
+
+                        # Create annotation
+                        ann = [new_f, label]
+                        anns.append(ann)
+
+                        # Logging
+                        print(f"[INFO] Move file {new_f} for class {label}")
+
+    # Create data frame from records
+    col_names = ["filename", "label"]
+    # df = pd.DataFrame.from_records(anns, columns=col_names)
+    df = pd.DataFrame(anns, columns=col_names)
+
+    # Create new annotations file
+    csv_out = output_path + "gt_train.csv"
+    df.to_csv(csv_out, sep=";", encoding='utf-8', index=False)
+
+
+def create_gtsrb_test(num_sample):
+
+    # Read GT Test
+    data_path = get_path('data')
+    dataset_path = data_path + 'gtsrb/'
+
+    origin_path = dataset_path + "test_old/"
+    output_path = dataset_path + 'test/'
+
+    csv_test = origin_path + "gt_test.csv"
+    data_frame = pd.read_csv(csv_test, sep=";", engine="python")
+
+    # Iterate data frame
+    anns = []
+    for idx, row in data_frame.iterrows():
+
+        # Get sample name
+        orig_f = row[0]
+
+        # Get class id
+        label = row[-1]
+
+        # Create new sample name
+        new_f = output_path + str(num_sample).zfill(5) + '.ppm'
+        num_sample += 1
+
+        # Move file to new path
+        shutil.move(origin_path + orig_f, new_f)
+
+        # Create annotation
+        ann = [new_f, label]
+        anns.append(ann)
+
+        # Logging
+        print(f"[INFO] Move file {new_f} for class {label}")
+
+    # Create data frame from records
+    col_names = ["filename", "label"]
+    # df = pd.DataFrame.from_records(anns, columns=col_names)
+    df = pd.DataFrame(anns, columns=col_names)
+
+    # Create new annotations file
+    csv_out = output_path + "gt_test.csv"
+    df.to_csv(csv_out, sep=";", encoding='utf-8', index=False)
+
+
+def create_dataset():
 
     # Get data path
     data_path = get_path('data')
-    data_path += 'gtsrb/'
-    test_path = data_path + 'test/'
+    dataset_path = data_path + 'gtsrb/'
+    output_path = dataset_path + "dataset/"
+
+    train_path = dataset_path + 'train/'
+    test_path = dataset_path + 'test/'
+
+    # Read train and test
+    csv_train = train_path + 'gt_train.csv'
+    df_train = pd.read_csv(csv_train, sep=";", engine="python")
+
+    csv_test = test_path + "gt_test.csv"
+    df_test = pd.read_csv(csv_test, sep=";", engine="python")
+
+    # Merge train and test
+    df_dataset = pd.concat([df_train, df_test], axis=0)
+
+    # Iterate data frame
+    anns = []
+    for idx, row in df_dataset.iterrows():
+
+        # Get sample name
+        filename = row[0]
+
+        # Get path name
+        orig_path = os.path.dirname(filename)
+        orig_path += '/'
+
+        # Get base name
+        filename = os.path.basename(filename)
+
+        # Orig
+        orig_filename = orig_path + filename
+
+        # Out
+        out_filename = output_path + filename
+
+        # Get class id
+        label = row[-1]
+
+        # Move file to new path
+        shutil.move(orig_filename, out_filename)
+
+        # Create annotation
+        ann = [filename, label]
+        anns.append(ann)
+
+        # Logging
+        print(f"[INFO] Move file {filename} for class {label}")
+
+    # Create data frame from records
+    col_names = ["filename", "label"]
+    df = pd.DataFrame(anns, columns=col_names)
+
+    # Create new annotations file
+    csv_out = output_path + "gt_dataset.csv"
+    df.to_csv(csv_out, sep=";", encoding='utf-8', index=False)
+
+
+def get_gtsrb_test(test_path):
 
     # Read csv
-    csv_file = data_path + "gt_test.csv"
+    csv_file = test_path + "gt_test_old.csv"
     data_frame = pd.read_csv(csv_file, sep=";", engine='python')
-
-    # print(data_frame.columns)
 
     # Get max and min class num ids
     min_class_id = data_frame["ClassId"].min()
@@ -114,7 +328,6 @@ def get_gtsrb_data():
 
         # Create class path
         class_path = test_path + str(class_id) + '/'
-        # class_path = test_path + str(class_id)
         make_directory(class_path)
 
         class_samples = data_frame.loc[data_frame['ClassId'] == class_id]
@@ -124,7 +337,6 @@ def get_gtsrb_data():
 
         # Add origin path
         orig_files = [test_path + f for f in filenames]
-        # mov_files = [class_path + f for f in filenames]
 
         # Move files
         for f in orig_files:
@@ -132,11 +344,8 @@ def get_gtsrb_data():
             # Get filename
             mov_f = os.path.basename(f)
 
-            # Mov files
+            # Move files
             shutil.move(f, class_path + mov_f)
 
             # Logging
             print(f"[INFO] Move file {f} for class {class_id}")
-
-# Test functions
-# get_gtsrb_data()

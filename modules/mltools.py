@@ -4,7 +4,7 @@ import torch
 import torch.nn as nn
 import torch.cuda as cuda
 import torch.optim as optim
-import torch.nn.functional as F
+# import torch.nn.functional as F
 import random
 import numpy as np
 import pandas as pd
@@ -169,27 +169,66 @@ def load_dataloaders(dataset, cfg):
     return dataloaders
 
 
-def load_model(model, cfg):
+def load_ckp(ckp_cfg, mode):
 
-    # Freeze parameters
-    for param in model.parameters():
-        param.requires_grad = False
+    # getting all stuff
+    model = ckp_cfg["model"]
+    optimizer = ckp_cfg["optimizer"]
+    cfg = ckp_cfg["cfg"]
 
     # Getting model path
     train_path = get_path('train')
 
-    # Loading model checkpoint
-    model_ckp = train_path + cfg.MODEL.BACKBONE.NAME + ".pth"
-    model_ckp = torch.load(model_ckp, map_location="cpu")
+    # Train mode
+    if mode:
+        # Freeze parameters
+        for param in model.parameters():
+            param.requires_grad = True
 
-    # Loading class to idx
-    model.class_to_idx = model_ckp['class_to_idx']
+        # Getting model path
+        train_path = get_path('train')
 
-    # Getting state model dict
-    weights_model = model_ckp["state_dict"]
-    model.load_state_dict(weights_model)
+        # Loading model checkpoint
+        model_ckp = train_path + cfg.MODEL.BACKBONE.NAME + ".pth"
+        model_ckp = torch.load(model_ckp, map_location="cpu")
 
-    return model
+        # Loading class to idx
+        model.class_to_idx = model_ckp['class_to_idx']
+
+        # Getting state model dict
+        weights_model = model_ckp["model_state_dict"]
+        model.load_state_dict(weights_model)
+        model.train()
+
+        # Getting optimizer state
+        optimizer.load_state_dict(model_ckp["optimizer_state_dict"])
+
+        # Getting loss function
+        loss_fn = model_ckp["loss_fn"]
+
+        return model, optimizer, loss_fn
+
+    else:
+        # Freeze parameters
+        for param in model.parameters():
+            param.requires_grad = False
+
+        # Getting model path
+        train_path = get_path('train')
+
+        # Loading model checkpoint
+        model_ckp = train_path + cfg.MODEL.BACKBONE.NAME + ".pth"
+        model_ckp = torch.load(model_ckp, map_location="cpu")
+
+        # Loading class to idx
+        model.class_to_idx = model_ckp['class_to_idx']
+
+        # Getting state model dict
+        weights_model = model_ckp["model_state_dict"]
+        model.load_state_dict(weights_model)
+        model.eval()
+
+        return model
 
 
 def build_loss(cfg):
@@ -212,6 +251,14 @@ def build_optimizer(cfg, model):
     return optimizer
 
 
+def calculate_accuracy(y_pred, y_target):
+    top_pred = y_pred.argmax(1, keepdim=True)
+    correct = top_pred.eq(y_target.view_as(top_pred)).sum()
+    acc = correct.float() / y_target.shape[0]
+
+    return acc
+
+
 def one_epoch(params, mode):
 
     dataloader = params["dataloader"]
@@ -224,8 +271,10 @@ def one_epoch(params, mode):
 
     acc = 0.0
     batch_loss = 0.0
+    batch_acc = 0.0
+    epoch_acc = 0.0
     epoch_loss = 0.0
-    num_samples = 0
+    # num_samples = 0
 
     # Train
     if mode:
@@ -248,25 +297,22 @@ def one_epoch(params, mode):
             loss = loss_fn(y_pred, y)
 
             # Calculate accuracy
-            correct = torch.eq(
-                torch.max(
-                    F.softmax(y_pred, dim=1), dim=1)[1], y).view(-1)
-            acc += torch.sum(correct).item()
-            num_samples += correct.shape[0]
+            acc = calculate_accuracy(y_pred, y)
 
             # Backward
             loss.backward()
             optimizer.step()
 
             batch_loss += loss.item() * x.size(0)
+            batch_acc += acc.item() * y.size(0)
 
         # Calculate epoc loss
         epoch_loss = batch_loss / len(dataloader.dataset)
 
         # Compute accuracy for epoch
-        acc = acc / num_samples
+        epoch_acc = batch_acc / len(dataloader.dataset)
 
-        return model, epoch_loss, acc
+        return model, epoch_loss, epoch_acc
 
     else:
 
@@ -287,22 +333,19 @@ def one_epoch(params, mode):
                 loss = loss_fn(y_pred, y)
 
                 # Compute accuracy
-                correct = torch.eq(
-                    torch.max(
-                        F.softmax(y_pred, dim=1), dim=1)[1], y).view(-1)
-                acc += torch.sum(correct).item()
-                num_samples += correct.shape[0]
+                acc = calculate_accuracy(y_pred, y)
 
                 # Getting batch loss
                 batch_loss += loss.item() * x.size(0)
+                batch_acc += acc.item() * y.size(0)
 
         # Calculate epoch loss
         epoch_loss = batch_loss / len(dataloader.dataset)
 
         # Compute Accuracy for epoch
-        acc = acc / num_samples
+        epoch_acc = batch_acc / len(dataloader.dataset)
 
-        return epoch_loss, acc
+        return epoch_loss, epoch_acc
 
 
 def training(params):

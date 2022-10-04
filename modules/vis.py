@@ -1,6 +1,9 @@
 import pathmagic
 
 import math
+import numpy as np
+
+import scipy.stats as stats
 
 import seaborn as sns
 import matplotlib.pyplot as plt
@@ -188,3 +191,20 @@ def plot_classification(sample, prediction):
     plt.show()
 
     print(top_probs, top_labels, top_classes)
+
+
+def plot_pdf(data, column_name):
+
+    # Calculate mean and stdev of data
+    data_mean = np.mean(data[column_name])
+    data_std = np.std(data[column_name])
+
+    # Calculating probability density function (PDF)
+    pdf = stats.norm.pdf(data[column_name].sort_values(), data_mean, data_std)
+
+    # Plotting
+    ax = sns.histplot(data[column_name],
+                      kde=False, stat='density', label='samples')
+
+    ax.plot(data[column_name].sort_values(), pdf, 'r', lw=2, label='pdf')
+    ax.legend(labels=["pdf", "samples"])
