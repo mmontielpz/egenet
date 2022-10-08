@@ -12,9 +12,14 @@ import albumentations as A
 from albumentations.pytorch import ToTensorV2
 
 from tqdm import tqdm
-from torch.utils.data import DataLoader, random_split
+from torch.utils.data import DataLoader
 
 import torchvision.datasets as datasets
+
+
+from modules.dataset import GTSRBDataset
+
+
 from modules.utils import (
     get_path, map_classes
 )
@@ -30,8 +35,8 @@ class Transforms:
                          std=[0.229, 0.224, 0.225],),
              ToTensorV2()])
 
-    def __call__(self, img, *args, **kwags):
-        return self.transforms(image=np.array(img))['image']
+    def __call__(self, image, *args, **kwags):
+        return self.transforms(image=np.array(image))['image']
 
 
 def get_num_classes(dataset_name):
@@ -54,25 +59,32 @@ def get_sample(data, idx, show=True):
         x = torch.permute(x, (1, 2, 0))
         x = np.array(x)
 
-    return x, y
+    return x, y.item()
 
 
 def get_random_samples(dataset_name, data, n_samples):
 
-    # Get num of classes
-    num_classes = get_num_classes(dataset_name)
-
     # Get random list of idxs
-    random_idxs = random.sample(range(0, num_classes), n_samples)
+    random_idxs = random.sample(range(0, len(data)), n_samples)
 
     rand_samples = []
+    plotted_classes = []
     for idx in random_idxs:
 
         # Get sample
         x, y = get_sample(data, idx)
 
+        # Check if y label is similar to
+        while y in plotted_classes:
+            rand_idx = random.randint(0, len(data))
+
+            x, y = get_sample(data, rand_idx)
+
+        # Add y to plotted class
+        plotted_classes.append(y)
+
         # Map class label
-        y = map_classes(dataset_name, y)
+        y = map_classes(dataset_name, "id", y)
 
         # Create new sample
         sample = (x, y)
@@ -81,6 +93,28 @@ def get_random_samples(dataset_name, data, n_samples):
         rand_samples.append(sample)
 
     return rand_samples
+
+
+def get_specific_sample(dataset_name, class_name, data):
+
+    # Map class by name
+    class_id = map_classes(dataset_name, "name", class_name)
+
+    # Search sample
+    idx = 0
+
+    label = class_id + 1
+    while class_id != label:
+
+        # Get one sample from data
+        img, label = get_sample(data, idx)
+
+        print(f"Search for class {class_name} with id {class_id}, and found {label}")
+
+        # Next sample
+        idx += 1
+
+    return img, label
 
 
 def inv_norm(tensor):
@@ -101,26 +135,49 @@ def load_dataset(cfg):
 
         data_path += "gtsrb/"
 
-        # Create train dataset
-        train_dataset = datasets.ImageFolder(
-            data_path + 'train/',
-            transform=Transforms(cfg.MODEL.IMAGE_SIZE)
-        )
+        if cfg.DATASET.TYPE.lower() == 'folder':
 
-        # Create valid from original train
-        split_size = 1.0 - cfg.SOLVER.VALID_SIZE
-        train_size = int(split_size * len(train_dataset))
-        valid_size = len(train_dataset) - train_size
+            # Create train dataset
+            train_dataset = datasets.ImageFolder(
+                data_path + 'train/',
+                transform=Transforms(cfg.MODEL.IMAGE_SIZE)
+            )
 
-        # Create valid dataset
-        train_dataset, valid_dataset = random_split(train_dataset,
-                                                    [train_size, valid_size])
+            # Create valid dataset
+            valid_dataset = datasets.ImageFolder(
+                data_path + 'valid/',
+                transform=Transforms(cfg.MODEL.IMAGE_SIZE)
+            )
 
-        # Create test dataset
-        test_dataset = datasets.ImageFolder(
-            data_path + 'test/',
-            transform=Transforms(cfg.MODEL.IMAGE_SIZE)
-        )
+            # Create test dataset
+            test_dataset = datasets.ImageFolder(
+                data_path + 'test/',
+                transform=Transforms(cfg.MODEL.IMAGE_SIZE)
+            )
+
+        elif cfg.DATASET.TYPE.lower() == 'dataframe':
+
+            dataset_path = "/home/miguel/datasets/originals/gtsrb/dataset/"
+
+            # Read GT Train, Valid, Test
+            csv_train = dataset_path + "gt_train.csv"
+            csv_valid = dataset_path + "gt_valid.csv"
+            csv_test = dataset_path + "gt_test.csv"
+
+            df_train = pd.read_csv(csv_train, sep=";", engine="python")
+            df_valid = pd.read_csv(csv_valid, sep=";", engine="python")
+            df_test = pd.read_csv(csv_test, sep=";", engine="python")
+
+            # Create Data transformation
+            transform = Transforms(img_size=224)
+
+            # Create Dataset
+            train_dataset = GTSRBDataset(df_train, dataset_path, transform)
+            # Create Dataset
+            valid_dataset = GTSRBDataset(df_valid, dataset_path, transform)
+
+            # Create Dataset
+            test_dataset = GTSRBDataset(df_test, dataset_path, transform)
 
         dataset = {}
         dataset["train"] = train_dataset
@@ -369,8 +426,9 @@ def training(params):
     train_loader = dataloaders["train"]
     valid_loader = dataloaders["valid"]
 
-    train_tot_losses = []
-    valid_tot_losses = []
+    train_losses = []
+    train_accs = []
+    valid_losses = []
     valid_accs = []
 
     # Getting total steps
@@ -389,8 +447,9 @@ def training(params):
         params["dataloader"] = train_loader
 
         # Start training
+        model.train()
         start_train.record()
-        model, train_loss, _ = one_epoch(params, True)
+        model, train_loss, train_acc = one_epoch(params, True)
         end_train.record()
 
         # Waits for everything to finish running
@@ -407,13 +466,15 @@ def training(params):
         step_time = round(step_time, 4)
 
         # Getting valid losses
+        model.eval()
         params["dataloader"] = valid_loader
-        model, valid_loss, acc = one_epoch(params, True)
+        model, valid_loss, valid_acc = one_epoch(params, True)
 
         # Adding losses
-        train_tot_losses.append(train_loss)
-        valid_tot_losses.append(valid_loss)
-        valid_accs.append(acc)
+        train_losses.append(train_loss)
+        train_accs.append(train_acc)
+        valid_losses.append(valid_loss)
+        valid_accs.append(valid_acc)
 
         # Create new df and add data
         df = pd.DataFrame([[epoch, epoch_time, step_time,
@@ -423,11 +484,12 @@ def training(params):
         # Write to csv file
         df.to_csv(csv_file, mode='a', header=False, index=False)
 
-        print(f'|Epoch {epoch} | Valid loss {valid_loss} | Accuracy: {acc}\n')
+        print(f'|Epoch {epoch} | Valid loss {valid_loss} | Accuracy: {valid_acc}\n')
 
     dict_losses = {}
-    dict_losses["train_losses"] = train_tot_losses
-    dict_losses["valid_losses"] = valid_tot_losses
+    dict_losses["train_losses"] = train_losses
+    dict_losses["train_accs"] = train_accs
+    dict_losses["valid_losses"] = valid_losses
     dict_losses["valid_accs"] = valid_accs
 
     return dict_losses

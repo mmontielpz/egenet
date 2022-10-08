@@ -8,7 +8,7 @@ import pandas as pd
 
 from sklearn.model_selection import train_test_split
 
-from config import map_gtsrb_class
+from config import map_gtsrb_class_by_id, map_gtsrb_class_by_name
 
 assert pathmagic
 
@@ -52,11 +52,20 @@ def get_path(path_name):
     return workspace_path
 
 
-def map_classes(dataset_name, class_id):
+def map_classes(dataset_name, map_type, id):
 
     if dataset_name.lower() == 'gtsrb':
 
-        class_name = map_gtsrb_class[class_id]
+        # Map by class id
+        if map_type.lower() == 'id':
+            class_name = map_gtsrb_class_by_id[id]
+
+        # Map by class name
+        elif map_type.lower() == 'name':
+            class_name = map_gtsrb_class_by_name[id]
+
+        else:
+            raise ValueError(f"{map_type} doesn't exists")
 
     elif dataset_name.lower() == 'lisa':
         pass
@@ -107,6 +116,18 @@ def count_samples(dataset_name, data_frame):
         classes[class_id] = len(class_samples)
 
     return classes
+
+
+def get_major_minor_classes(class_samples, num_samples):
+
+    # Order dictionary ascending way
+    class_samples = {k: v for k, v in sorted(class_samples.items(), key=lambda item: item[1])}
+
+    minor_classes = {k: class_samples[k] for k in list(class_samples)[:num_samples]}
+
+    major_classes = {k: class_samples[k] for k in list(class_samples)[-num_samples:]}
+
+    return minor_classes, major_classes
 
 
 def split_data(dataset_name, df, test_size):
@@ -198,7 +219,6 @@ def read_data():
 
     # Create data frame from records
     col_names = ["filename", "label"]
-    # df = pd.DataFrame.from_records(anns, columns=col_names)
     df = pd.DataFrame(anns, columns=col_names)
 
     # Create new annotations file
@@ -244,7 +264,6 @@ def create_gtsrb_test(num_sample):
 
     # Create data frame from records
     col_names = ["filename", "label"]
-    # df = pd.DataFrame.from_records(anns, columns=col_names)
     df = pd.DataFrame(anns, columns=col_names)
 
     # Create new annotations file
@@ -349,3 +368,48 @@ def get_gtsrb_test(test_path):
 
             # Logging
             print(f"[INFO] Move file {f} for class {class_id}")
+
+
+def extract_data(data_cfg):
+
+    # Get data configuration
+    dataset_name = data_cfg["dataset_name"]
+    data = data_cfg["data"]
+    data_type = data_cfg["data_type"]
+    column_id = data_cfg["column_id"]
+    data_path = data_cfg["data_path"]
+
+    # Get path output path
+    output_path = get_path('data')
+    output_path += dataset_name + '/'
+    output_path += data_type + '/'
+
+    # Get max and min class num ids
+    min_class_id = data[column_id].min()
+    max_class_id = data[column_id].max()
+
+    for class_id in range(min_class_id, max_class_id+1):
+
+        # Create class path
+        class_path = output_path + str(class_id) + '/'
+        make_directory(class_path)
+
+        class_samples = data.loc[data[column_id] == class_id]
+
+        # Get filename column
+        filenames = class_samples["filename"].tolist()
+
+        # Add origin path
+        orig_files = [data_path + f for f in filenames]
+
+        # Move files
+        for f in orig_files:
+
+            # Get filename
+            copy_f = os.path.basename(f)
+
+            # Copy files
+            shutil.copy(f, class_path + copy_f)
+
+            # Logging
+            print(f"[INFO] Copy file {f} for class {class_id}")

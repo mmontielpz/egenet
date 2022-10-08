@@ -6,6 +6,7 @@ _C = CN()
 _C.DATASET = CN()
 
 _C.DATASET.NAME = "gtsrb"
+_C.DATASET.TYPE = "dataframe"
 
 # General model configuration
 _C.MODEL = CN()
