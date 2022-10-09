@@ -523,3 +523,32 @@ def testing(params):
     )
 
     return test_res
+
+
+def predict(img, model, topk=5):
+
+    # Set model on eval mode
+    model.eval()
+
+    # Unsqueeze to create 4D tensor (add batch size = 1)
+    img = img.unsqueeze(0)
+
+    # Send data and model to device
+    img = img.to("cuda")
+    model = model.to("cuda")
+
+    # Get probabilities
+    sm = torch.nn.Softmax(dim=1)
+    pred = model.forward(img)
+    probs = sm(pred)
+
+    # Get top K probabilities
+    top_probs, top_labels = probs.topk(topk)
+
+    # Get top labels
+    top_labels = list(top_labels[0].cpu().numpy())
+
+    # Get top classes
+    top_classes = [model.class_to_idx[label] for label in top_labels]
+
+    return top_probs, top_labels, top_classes

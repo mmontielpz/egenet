@@ -7,7 +7,6 @@ import scipy.stats as stats
 
 import seaborn as sns
 import matplotlib.pyplot as plt
-from matplotlib.patches import Patch
 
 from modules.utils import map_classes
 
@@ -245,21 +244,18 @@ def plot_classification(sample, prediction):
     # Get sample
     img, title_ = sample
 
-    # Plot flower
+    # Plot img
     plt.title(title_)
     ax.imshow(img)
 
-    # Make prediction
+    # Get prediction info
     top_probs, top_labels, top_classes = prediction
-    # top_probs = top_probs[0].detach().numpy()
     top_probs = top_probs[0].cpu().numpy()
 
     # Plot bar chart
     plt.subplot(2, 1, 2)
     sns.barplot(x=top_probs, y=top_classes, color=sns.color_palette()[0])
     plt.show()
-
-    print(top_probs, top_labels, top_classes)
 
 
 def plot_pdf(data, column_name):
