@@ -250,7 +250,7 @@ def load_ckp(ckp_cfg, mode):
         model_ckp = torch.load(model_ckp, map_location="cpu")
 
         # Loading class to idx
-        model.class_to_idx = model_ckp['class_to_idx']
+        model.class_id_to_name = model_ckp['class_id_to_name']
 
         # Getting state model dict
         weights_model = model_ckp["model_state_dict"]
@@ -278,7 +278,7 @@ def load_ckp(ckp_cfg, mode):
         model_ckp = torch.load(model_ckp, map_location="cpu")
 
         # Loading class to idx
-        model.class_to_idx = model_ckp['class_to_idx']
+        model.class_id_to_name = model_ckp['class_id_to_name']
 
         # Getting state model dict
         weights_model = model_ckp["model_state_dict"]
@@ -308,6 +308,58 @@ def build_optimizer(cfg, model):
     return optimizer
 
 
+def compute_class_predictions(class_names, output, y_target):
+
+    # We need two lists to keep track of class-wise accuracy.
+    class_correct = list(0. for i in range(len(class_names)))
+    class_samples = list(0. for i in range(len(class_names)))
+
+    # Create Softmax
+    sm = torch.nn.Softmax(dim=0)
+    # _, y_pred = torch.max(y_pred.data, 1)
+    # correct = (y_pred == y_target).squeeze()
+
+    # Iterate each sample of batch
+    for i in range(len(output)):
+
+        # Get ground truth target
+        label = y_target[i]
+
+        # Get top prediction
+        probs = sm(output[i])
+        _, y_pred = probs.topk(1)
+
+        # Check if y pred == y target
+        correct = (y_pred == label)
+        correct = correct.item()
+
+        # True prediction
+        if correct:
+            class_correct[label] += 1
+        else:
+            class_correct[label] += 0
+
+        class_samples[label] += 1
+
+    return class_correct, class_samples
+
+
+def compute_batch_accuracy(num_classes, class_preds, class_samples):
+
+    batch_acc = list(0. for i in range(num_classes))
+
+    # Calculate the accuracy for each class
+    for i in range(len(class_samples)):
+
+        if class_samples[i] != 0:
+            batch_acc[i] += class_preds[i] / class_samples[i]
+
+        else:
+            batch_acc[i] += class_preds[i]
+
+    return batch_acc
+
+
 def calculate_accuracy(y_pred, y_target):
     top_pred = y_pred.argmax(1, keepdim=True)
     correct = top_pred.eq(y_target.view_as(top_pred)).sum()
@@ -326,12 +378,14 @@ def one_epoch(params, mode):
 
     loop = tqdm(dataloader, leave=True)
 
-    acc = 0.0
     batch_loss = 0.0
-    batch_acc = 0.0
-    epoch_acc = 0.0
+    epoch_acc = []
     epoch_loss = 0.0
-    # num_samples = 0
+
+    # Get classes names
+    class_names = list(model.class_id_to_name.values())
+    # batch_classes_accs = dict.fromkeys(class_names, [])
+    batch_classes_accs = list([] for i in range(len(class_names)))
 
     # Train
     if mode:
@@ -353,21 +407,47 @@ def one_epoch(params, mode):
             # Compute loss
             loss = loss_fn(y_pred, y)
 
-            # Calculate accuracy
-            acc = calculate_accuracy(y_pred, y)
-
             # Backward
             loss.backward()
             optimizer.step()
 
-            batch_loss += loss.item() * x.size(0)
-            batch_acc += acc.item() * y.size(0)
+            # Compute classes predictions
+            class_correct, class_samples = compute_class_predictions(class_names, y_pred, y)
 
-        # Calculate epoc loss
+            # Compute batch classes accuracies
+            batch_acc = compute_batch_accuracy(len(class_names),
+                                                class_correct,
+                                                class_samples)
+            # Append
+            for i in range(len(class_names)):
+
+                # Add to dictionary
+                batch_classes_accs[i] += [batch_acc[i]]
+
+            # Getting batch loss
+            batch_loss += loss.item() * x.size(0)
+
+        # Print the accuracy for each class after every epoch.
+        print('\n')
+        for i in range(len(class_names)):
+
+            # Get avg batch accuracy classes
+            class_acc = np.array(batch_classes_accs[i])
+
+            class_acc = np.mean(class_acc)
+            epoch_acc.append(class_acc)
+            print(f"Accuracy of class {class_names[i]}: {class_acc}")
+        print('\n')
+
+        # Calculate epoch loss
         epoch_loss = batch_loss / len(dataloader.dataset)
 
-        # Compute accuracy for epoch
-        epoch_acc = batch_acc / len(dataloader.dataset)
+        # Calculate epoch loss
+        epoch_loss = batch_loss / len(dataloader.dataset)
+
+        # Compute Accuracy for epoch
+        epoch_acc = np.array(epoch_acc)
+        epoch_acc = np.mean(epoch_acc)
 
         return model, epoch_loss, epoch_acc
 
@@ -389,18 +469,41 @@ def one_epoch(params, mode):
                 # Compute loss
                 loss = loss_fn(y_pred, y)
 
-                # Compute accuracy
-                acc = calculate_accuracy(y_pred, y)
+                # Compute classes predictions
+                class_correct, class_samples = compute_class_predictions(class_names, y_pred, y)
+
+                # Compute batch classes accuracies
+                batch_acc = compute_batch_accuracy(len(class_names),
+                                                   class_correct,
+                                                   class_samples)
+                # Append
+                for i in range(len(class_names)):
+
+                    # Add to dictionary
+                    batch_classes_accs[i] += [batch_acc[i]]
 
                 # Getting batch loss
                 batch_loss += loss.item() * x.size(0)
-                batch_acc += acc.item() * y.size(0)
+
+        # Print the accuracy for each class after every epoch.
+        print('\n')
+        for i in range(len(class_names)):
+
+            # Get avg batch accuracy classes
+            class_acc = np.array(batch_classes_accs[i])
+
+            class_acc = np.mean(class_acc)
+            epoch_acc.append(class_acc)
+            print(f"Accuracy of class {class_names[i]}: {class_acc}")
+        print('\n')
 
         # Calculate epoch loss
         epoch_loss = batch_loss / len(dataloader.dataset)
 
         # Compute Accuracy for epoch
-        epoch_acc = batch_acc / len(dataloader.dataset)
+        epoch_acc = np.array(epoch_acc)
+        epoch_acc = np.mean(epoch_acc)
+        # epoch_acc = batch_acc / len(dataloader.dataset)
 
         return epoch_loss, epoch_acc
 
@@ -549,6 +652,6 @@ def predict(img, model, topk=5):
     top_labels = list(top_labels[0].cpu().numpy())
 
     # Get top classes
-    top_classes = [model.class_to_idx[label] for label in top_labels]
+    top_classes = [model.class_id_to_name[label] for label in top_labels]
 
     return top_probs, top_labels, top_classes

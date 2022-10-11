@@ -1,19 +1,6 @@
 TODO:
 
-create predict function
-
-create plot classification
-
-
-# Train with top 5 majority classes and minorities
-# Valid with top 5 majority classes and minorities
-# Test with top 5 majority classes and minorities
-
-# Train with top 5 minority classes and minorities
-# Valid with top 5 minority classes and minorities
-# Test with top 5 minority classes and minorities
-
-# Create validation accuracy by class
+# Create validation accuracy by class ***
 
 # Create classification metrics
 
@@ -22,3 +9,5 @@ create plot classification
 
 
 # Work on proposed block or Backbone for Traffic Sign Classification
+
+# Get Classificatio metrics
