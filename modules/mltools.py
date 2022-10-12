@@ -380,12 +380,16 @@ def one_epoch(params, mode):
 
     batch_loss = 0.0
     epoch_acc = []
+    avg_class_acc = []
     epoch_loss = 0.0
+
+    total_correct = 0.0
+    total_samples = 0.0
 
     # Get classes names
     class_names = list(model.class_id_to_name.values())
-    # batch_classes_accs = dict.fromkeys(class_names, [])
-    batch_classes_accs = list([] for i in range(len(class_names)))
+    classes_correct = list(0.0 for i in range(len(class_names)))
+    classes_samples = list(0.0 for i in range(len(class_names)))
 
     # Train
     if mode:
@@ -414,15 +418,16 @@ def one_epoch(params, mode):
             # Compute classes predictions
             class_correct, class_samples = compute_class_predictions(class_names, y_pred, y)
 
-            # Compute batch classes accuracies
-            batch_acc = compute_batch_accuracy(len(class_names),
-                                                class_correct,
-                                                class_samples)
-            # Append
-            for i in range(len(class_names)):
+            # Accumulate batch correct by class
+            for i in range(len(class_correct)):
 
-                # Add to dictionary
-                batch_classes_accs[i] += [batch_acc[i]]
+                # Sum by specific class
+                classes_correct[i] += class_correct[i]
+                classes_samples[i] += class_samples[i]
+
+            # Add all correct
+            total_correct += sum(class_correct)
+            total_samples += sum(class_samples)
 
             # Getting batch loss
             batch_loss += loss.item() * x.size(0)
@@ -431,23 +436,24 @@ def one_epoch(params, mode):
         print('\n')
         for i in range(len(class_names)):
 
-            # Get avg batch accuracy classes
-            class_acc = np.array(batch_classes_accs[i])
-
-            class_acc = np.mean(class_acc)
-            epoch_acc.append(class_acc)
+            # Getting accuracy by class
+            class_acc = classes_correct[i] / classes_samples[i]
+            class_acc = round(class_acc, 4)
+            avg_class_acc.append(class_acc)
             print(f"Accuracy of class {class_names[i]}: {class_acc}")
+
         print('\n')
 
         # Calculate epoch loss
         epoch_loss = batch_loss / len(dataloader.dataset)
 
-        # Calculate epoch loss
-        epoch_loss = batch_loss / len(dataloader.dataset)
-
         # Compute Accuracy for epoch
-        epoch_acc = np.array(epoch_acc)
-        epoch_acc = np.mean(epoch_acc)
+        avg_class_acc = np.array(avg_class_acc)
+        avg_class_acc = np.mean(avg_class_acc)
+        avg_class_acc = round(avg_class_acc, 4)
+        print(f"Avg Classes Accuracy {avg_class_acc}")
+
+        epoch_acc = total_correct / total_samples
 
         return model, epoch_loss, epoch_acc
 
@@ -472,16 +478,6 @@ def one_epoch(params, mode):
                 # Compute classes predictions
                 class_correct, class_samples = compute_class_predictions(class_names, y_pred, y)
 
-                # Compute batch classes accuracies
-                batch_acc = compute_batch_accuracy(len(class_names),
-                                                   class_correct,
-                                                   class_samples)
-                # Append
-                for i in range(len(class_names)):
-
-                    # Add to dictionary
-                    batch_classes_accs[i] += [batch_acc[i]]
-
                 # Getting batch loss
                 batch_loss += loss.item() * x.size(0)
 
@@ -489,21 +485,24 @@ def one_epoch(params, mode):
         print('\n')
         for i in range(len(class_names)):
 
-            # Get avg batch accuracy classes
-            class_acc = np.array(batch_classes_accs[i])
-
-            class_acc = np.mean(class_acc)
-            epoch_acc.append(class_acc)
+            # Getting accuracy by class
+            class_acc = classes_correct[i] / classes_samples[i]
+            class_acc = round(class_acc, 4)
+            avg_class_acc.append(class_acc)
             print(f"Accuracy of class {class_names[i]}: {class_acc}")
+
         print('\n')
 
         # Calculate epoch loss
         epoch_loss = batch_loss / len(dataloader.dataset)
 
         # Compute Accuracy for epoch
-        epoch_acc = np.array(epoch_acc)
-        epoch_acc = np.mean(epoch_acc)
-        # epoch_acc = batch_acc / len(dataloader.dataset)
+        avg_class_acc = np.array(avg_class_acc)
+        avg_class_acc = np.mean(avg_class_acc)
+        avg_class_acc = round(avg_class_acc, 4)
+        print(f"Avg Classes Accuracy {avg_class_acc}")
+
+        epoch_acc = total_correct / total_samples
 
         return epoch_loss, epoch_acc
 
@@ -575,7 +574,9 @@ def training(params):
 
         # Adding losses
         train_losses.append(train_loss)
+        train_acc = round(train_acc, 4)
         train_accs.append(train_acc)
+        valid_acc = round(valid_acc, 4)
         valid_losses.append(valid_loss)
         valid_accs.append(valid_acc)
 
@@ -655,3 +656,25 @@ def predict(img, model, topk=5):
     top_classes = [model.class_id_to_name[label] for label in top_labels]
 
     return top_probs, top_labels, top_classes
+
+
+def activation_map(feature_conv, weight_softmax, class_idx):
+
+    # Generate the class activation maps upsample to 256x256
+    size_upsample = (256, 256)
+
+    bz, nc, h, w= feature_conv.shape
+    output_act = []
+
+    for idx in class_idx:
+        activation_map = weight_softmax[idx].dot(feature_conv.reshape((nc, h*w)))
+        activation_map = activation_map.reshape(h, w)
+        activation_map = activation_map = np.min(activation_map)
+
+        activation_map = activation_map / np.max(activation_map)
+        activation_map = np.uint8(255 * activation_map)
+        # output_act.append(cv2.resize(
+
+    return activation_map
+
+

@@ -252,6 +252,8 @@ def plot_classification(sample, prediction):
     top_probs, top_labels, top_classes = prediction
     top_probs = top_probs[0].cpu().numpy()
 
+    print(top_probs)
+
     # Plot bar chart
     plt.subplot(2, 1, 2)
     sns.barplot(x=top_probs, y=top_classes, color=sns.color_palette()[0])
