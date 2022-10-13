@@ -18,6 +18,7 @@ import torchvision.datasets as datasets
 
 
 from modules.dataset import GTSRBDataset
+from modules.metrics import Metrics
 
 
 from modules.utils import (
@@ -379,17 +380,14 @@ def one_epoch(params, mode):
     loop = tqdm(dataloader, leave=True)
 
     batch_loss = 0.0
-    epoch_acc = []
-    avg_class_acc = []
     epoch_loss = 0.0
-
-    total_correct = 0.0
-    total_samples = 0.0
 
     # Get classes names
     class_names = list(model.class_id_to_name.values())
-    classes_correct = list(0.0 for i in range(len(class_names)))
-    classes_samples = list(0.0 for i in range(len(class_names)))
+    class_f1scores = []
+
+    # Create Metrics object
+    metrics = Metrics(class_names)
 
     # Train
     if mode:
@@ -415,47 +413,24 @@ def one_epoch(params, mode):
             loss.backward()
             optimizer.step()
 
-            # Compute classes predictions
-            class_correct, class_samples = compute_class_predictions(class_names, y_pred, y)
-
-            # Accumulate batch correct by class
-            for i in range(len(class_correct)):
-
-                # Sum by specific class
-                classes_correct[i] += class_correct[i]
-                classes_samples[i] += class_samples[i]
-
-            # Add all correct
-            total_correct += sum(class_correct)
-            total_samples += sum(class_samples)
+            # Add batch samples to metrics object
+            metrics.add_samples(y_pred, y)
 
             # Getting batch loss
             batch_loss += loss.item() * x.size(0)
 
-        # Print the accuracy for each class after every epoch.
-        print('\n')
-        for i in range(len(class_names)):
-
-            # Getting accuracy by class
-            class_acc = classes_correct[i] / classes_samples[i]
-            class_acc = round(class_acc, 4)
-            avg_class_acc.append(class_acc)
-            print(f"Accuracy of class {class_names[i]}: {class_acc}")
-
-        print('\n')
+        # Get metrics object predictions
+        metrics.get_cm_cases()
 
         # Calculate epoch loss
         epoch_loss = batch_loss / len(dataloader.dataset)
 
-        # Compute Accuracy for epoch
-        avg_class_acc = np.array(avg_class_acc)
-        avg_class_acc = np.mean(avg_class_acc)
-        avg_class_acc = round(avg_class_acc, 4)
-        print(f"Avg Classes Accuracy {avg_class_acc}")
+        # Get macro f1-score
+        epoch_macro_f1score = np.array(class_f1scores)
+        epoch_macro_f1score = np.mean(epoch_macro_f1score)
+        epoch_macro_f1score = round(epoch_macro_f1score, 4)
 
-        epoch_acc = total_correct / total_samples
-
-        return model, epoch_loss, epoch_acc
+        return model, epoch_loss, epoch_macro_f1score
 
     else:
 
@@ -475,36 +450,35 @@ def one_epoch(params, mode):
                 # Compute loss
                 loss = loss_fn(y_pred, y)
 
-                # Compute classes predictions
-                class_correct, class_samples = compute_class_predictions(class_names, y_pred, y)
+                # Add batch samples to metrics object
+                metrics.add_samples(y_pred, y)
 
                 # Getting batch loss
                 batch_loss += loss.item() * x.size(0)
+
+        # Get metrics object predictions
+        metrics.get_cm_cases()
 
         # Print the accuracy for each class after every epoch.
         print('\n')
         for i in range(len(class_names)):
 
-            # Getting accuracy by class
-            class_acc = classes_correct[i] / classes_samples[i]
-            class_acc = round(class_acc, 4)
-            avg_class_acc.append(class_acc)
-            print(f"Accuracy of class {class_names[i]}: {class_acc}")
+            class_f1score = metrics.compute_class_prec(i)
+            class_f1score = round(class_f1score, 4)
+            print(f"F1-Score of class {class_names[i]}: {class_f1score}")
+            class_f1scores.append(class_f1score)
 
         print('\n')
 
         # Calculate epoch loss
         epoch_loss = batch_loss / len(dataloader.dataset)
 
-        # Compute Accuracy for epoch
-        avg_class_acc = np.array(avg_class_acc)
-        avg_class_acc = np.mean(avg_class_acc)
-        avg_class_acc = round(avg_class_acc, 4)
-        print(f"Avg Classes Accuracy {avg_class_acc}")
+        # Get macro f1-score
+        epoch_macro_f1score = np.array(class_f1scores)
+        epoch_macro_f1score = np.mean(epoch_macro_f1score)
+        epoch_macro_f1score = round(epoch_macro_f1score, 4)
 
-        epoch_acc = total_correct / total_samples
-
-        return epoch_loss, epoch_acc
+        return epoch_loss, epoch_macro_f1score
 
 
 def training(params):
@@ -588,7 +562,7 @@ def training(params):
         # Write to csv file
         df.to_csv(csv_file, mode='a', header=False, index=False)
 
-        print(f'|Epoch {epoch} | Valid loss {valid_loss} | Accuracy: {valid_acc}\n')
+        print(f'|Epoch {epoch} | Valid loss {valid_loss} | Macro F1-Score: {valid_acc}\n')
 
     dict_losses = {}
     dict_losses["train_losses"] = train_losses
@@ -619,7 +593,7 @@ def testing(params):
         test_losses.append(loss)
         test_acc.append(acc)
 
-        print(f'|Epoch {epoch} | Test Loss {loss}| Accuracy {acc}\n')
+        print(f'|Epoch {epoch} | Test Loss {loss}| Macro F1-Score {acc}\n')
 
     test_res = dict(
         test_losses=test_losses,
@@ -663,7 +637,7 @@ def activation_map(feature_conv, weight_softmax, class_idx):
     # Generate the class activation maps upsample to 256x256
     size_upsample = (256, 256)
 
-    bz, nc, h, w= feature_conv.shape
+    bz, nc, h, w = feature_conv.shape
     output_act = []
 
     for idx in class_idx:

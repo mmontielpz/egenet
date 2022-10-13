@@ -43,6 +43,22 @@ def build_backbone(cfg):
                       cfg.MODEL.BACKBONE.NUM_CLASSES),
         )
 
+    elif cfg.MODEL.BACKBONE.NAME.lower() == 'mobilenetv3':
+        model = models.mobilenet_v3_small(weights='DEFAULT')
+
+        for name, param in model.named_parameters():
+            if("bn" not in name):
+                param.requires_grad = False
+
+        model.classifier[-1] = nn.Sequential(
+            nn.Linear(in_features=model.classifier[-1].in_features,
+                      out_features=model.classifier[-1].in_features),
+            nn.ReLU(),
+            nn.Dropout(),
+            nn.Linear(in_features=model.classifier[-1].in_features,
+                      out_features=cfg.MODEL.BACKBONE.NUM_CLASSES),
+        )
+
     else:
         raise ValueError("This backbone doesn't exists")
 
