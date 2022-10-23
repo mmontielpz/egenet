@@ -183,48 +183,40 @@ def plot_minor_major_classes(dataset_name, samples, bar_w=0.75, ax=None):
     plt.show()
 
 
-
-
-
-
-def plot_losses(losses, fig_name, debug=True):
+def plot_curves(data, curve_type, fig_name, debug=True):
 
     fig, axes = plt.subplots()
 
-    train_losses = losses["train_losses"]
-    train_accs = losses["train_accs"]
+    if curve_type.lower() == "loss":
+        data_key = "losses"
+        y_label = "Loss"
+        title_ = "Losses"
 
-    valid_losses = losses["valid_losses"]
-    valid_accs = losses["valid_accs"]
+    elif curve_type.lower() == "f1score":
+        data_key = "f1scores"
+        y_label = "F1-score"
+        title_ = "F1-scores"
 
-    train_loss = train_losses[-1]
-    train_loss = float(train_loss)
-    train_loss = round(train_loss, 4)
+    train_curve = data["train_" + data_key]
+    valid_curve = data["valid_" + data_key]
 
-    train_acc = train_accs[-1]
-    train_acc = float(train_acc)
-    train_acc = round(train_acc, 4)
+    train_last = train_curve[-1]
+    train_last = float(train_last)
+    train_last = round(train_last, 4)
 
-    valid_loss = valid_losses[-1]
-    valid_loss = float(valid_loss)
-    valid_loss = round(valid_loss, 4)
+    valid_last = valid_curve[-1]
+    valid_last = float(valid_last)
+    valid_last = round(valid_last, 4)
 
-    valid_acc = valid_accs[-1]
-    valid_acc = float(valid_acc)
-    valid_acc = round(valid_acc, 4)
+    epochs = [epoch for epoch in range(1, len(train_curve) + 1)]
 
-    epochs = [epoch for epoch in range(1, len(train_losses) + 1)]
-
-    plt.plot(epochs, train_losses, label='Train loss = ' + str(train_loss))
-    plt.plot(epochs, train_accs, label='Train acc = ' + str(train_acc))
-
-    plt.plot(epochs, valid_losses, label='Valid loss = ' + str(valid_loss))
-    plt.plot(epochs, valid_accs, label='Valid acc = ' + str(valid_acc))
+    plt.plot(epochs, train_curve, label='Train ' + y_label + ' = ' + str(train_last))
+    plt.plot(epochs, valid_curve, label='Valid ' + y_label + ' = ' + str(valid_last))
 
     plt.grid(True)
     plt.xlabel('Epoch')
-    plt.ylabel('Loss/Accuracy')
-    plt.title('Train and Eval losses and accuracies')
+    plt.ylabel('Loss/F1-score')
+    plt.title('Train and Validation ' + title_)
     plt.legend(loc="upper right")
 
     if debug:
