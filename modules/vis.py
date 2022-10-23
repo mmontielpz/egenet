@@ -291,3 +291,27 @@ def plot_hist_sets(sets):
     plt.legend(loc="upper right")
     # plt.savefig(fig_name, format='svg', dpi=300)
     # plt.close(fig)
+
+
+def plot_cm(cm, fig_name, debug=True):
+
+    # Create heatmap
+    ax = sns.heatmap(
+        cm,
+        annot=True,
+        cmap="Blues",
+        fmt="g",
+        annot_kws={"fontsize": 20, "fontweight": "normal", "fontfamily": "sans-serif"},
+    )
+    # ax.set_title('Confusion Matrix of Classical Model\n')
+    ax.set_xlabel("Predicted Class")
+    ax.set_ylabel("Actual Class")
+    # ax.tick_params(axis="y", labelsize=12, width=8)
+    # ax.tick_params(axis="x", labelsize=12, width=8)
+
+    if debug:
+        plt.show()
+
+    plt.draw()
+    plt.savefig(fig_name, format='svg', dpi=300)
+    plt.close()

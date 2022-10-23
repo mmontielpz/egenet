@@ -646,24 +646,28 @@ def testing(params):
     params["dataloader"] = dataloaders["test"]
 
     test_losses = []
-    test_acc = []
+    test_f1scores = []
 
     # Training and evaluation model
     for epoch in range(num_epochs):
 
         epoch += 1
 
-        # Getting model accuracy
-        loss, acc = one_epoch(params, False)
+        # Getting epoch metrics
+        epoch_metrics = one_epoch(params, False)
+
+        # Extract epoch metrics
+        loss = epoch_metrics["epoch_loss"]
+        f1score = epoch_metrics["epoch_macro_f1score"]
 
         test_losses.append(loss)
-        test_acc.append(acc)
+        test_f1scores.append(f1score)
 
-        print(f'|Epoch {epoch} | Test Loss {loss}| Macro F1-Score {acc}\n')
+        print(f'|Epoch {epoch} | Test Loss {loss}| Macro F1-Score {f1score}\n')
 
     test_res = dict(
         test_losses=test_losses,
-        test_acc=test_acc
+        test_f1scores=test_f1scores
     )
 
     return test_res
