@@ -42,7 +42,7 @@ def plot_config(plot_cfg=None):
             'legend.fontsize': 10,
             'legend.title_fontsize': 10,
             'text.usetex': True,
-            'figure.figsize': [8, 8],
+            'figure.figsize': [20, 20],
             'figure.dpi': 96
         }
 
@@ -301,7 +301,8 @@ def plot_cm(cm, fig_name, debug=True):
         annot=True,
         cmap="Blues",
         fmt="g",
-        annot_kws={"fontsize": 20, "fontweight": "normal", "fontfamily": "sans-serif"},
+        square=True,
+        # annot_kws={"fontsize": 10, "fontweight": "normal", "fontfamily": "sans-serif"},
     )
     # ax.set_title('Confusion Matrix of Classical Model\n')
     ax.set_xlabel("Predicted Class")

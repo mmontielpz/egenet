@@ -528,6 +528,7 @@ def one_epoch(params, mode):
         epoch_macro_f1score = round(epoch_macro_f1score, 4)
 
         epoch_metrics = {}
+        epoch_metrics["metrics"] = metrics
         epoch_metrics["epoch_loss"] = epoch_loss
         epoch_metrics["epoch_macro_prec"] = epoch_macro_prec
         epoch_metrics["epoch_macro_rec"] = epoch_macro_rec
@@ -641,36 +642,19 @@ def training(params):
 
 def testing(params):
 
-    num_epochs = params["num_epochs"]
     dataloaders = params["dataloaders"]
     params["dataloader"] = dataloaders["test"]
 
-    test_losses = []
-    test_f1scores = []
+    # Getting epoch metrics
+    epoch_metrics = one_epoch(params, False)
 
-    # Training and evaluation model
-    for epoch in range(num_epochs):
+    # Extract epoch metrics
+    loss = epoch_metrics["epoch_loss"]
+    f1score = epoch_metrics["epoch_macro_f1score"]
 
-        epoch += 1
+    print(f'| Test Loss {loss}| Macro F1-Score {f1score}\n')
 
-        # Getting epoch metrics
-        epoch_metrics = one_epoch(params, False)
-
-        # Extract epoch metrics
-        loss = epoch_metrics["epoch_loss"]
-        f1score = epoch_metrics["epoch_macro_f1score"]
-
-        test_losses.append(loss)
-        test_f1scores.append(f1score)
-
-        print(f'|Epoch {epoch} | Test Loss {loss}| Macro F1-Score {f1score}\n')
-
-    test_res = dict(
-        test_losses=test_losses,
-        test_f1scores=test_f1scores
-    )
-
-    return test_res
+    return epoch_metrics["metrics"]
 
 
 def predict(img, model, topk=5):
