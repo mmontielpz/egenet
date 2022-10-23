@@ -384,7 +384,12 @@ def one_epoch(params, mode):
 
     # Get classes names
     class_names = list(model.class_id_to_name.values())
+    class_num = len(class_names)
+
+    # Metrics lists
     class_f1scores = []
+    class_precs = []
+    class_recs = []
 
     # Create Metrics object
     metrics = Metrics(class_names)
@@ -422,15 +427,44 @@ def one_epoch(params, mode):
         # Get metrics object predictions
         metrics.get_cm_cases()
 
+        # Computing precision, recall, and f1-score per class
+        for i in range(class_num):
+
+            # Compute class metrics
+            class_prec = round(metrics.compute_class_prec(i), 4)
+            class_rec = round(metrics.compute_class_rec(i), 4)
+            class_f1score = round(metrics.compute_class_f1score(i), 4)
+
+            # Append class metrics
+            class_precs.append(class_prec)
+            class_recs.append(class_rec)
+            class_f1scores.append(class_f1score)
+
         # Calculate epoch loss
         epoch_loss = batch_loss / len(dataloader.dataset)
+
+        # Getting macro prec
+        epoch_macro_prec = np.array(class_precs)
+        epoch_macro_prec = np.mean(epoch_macro_prec)
+        epoch_macro_prec = round(epoch_macro_prec, 4)
+
+        # Getting macro rec
+        epoch_macro_rec = np.array(class_recs)
+        epoch_macro_rec = np.mean(epoch_macro_rec)
+        epoch_macro_rec = round(epoch_macro_rec, 4)
 
         # Get macro f1-score
         epoch_macro_f1score = np.array(class_f1scores)
         epoch_macro_f1score = np.mean(epoch_macro_f1score)
         epoch_macro_f1score = round(epoch_macro_f1score, 4)
 
-        return model, epoch_loss, epoch_macro_f1score
+        epoch_metrics = {}
+        epoch_metrics["epoch_loss"] = epoch_loss
+        epoch_metrics["epoch_macro_prec"] = epoch_macro_prec
+        epoch_metrics["epoch_macro_rec"] = epoch_macro_rec
+        epoch_metrics["epoch_macro_f1score"] = epoch_macro_f1score
+
+        return model, epoch_metrics
 
     else:
 
@@ -459,26 +493,47 @@ def one_epoch(params, mode):
         # Get metrics object predictions
         metrics.get_cm_cases()
 
-        # Print the accuracy for each class after every epoch.
+        # Computing precision, recall, and f1-score per class
         print('\n')
-        for i in range(len(class_names)):
+        for i in range(class_num):
 
-            class_f1score = metrics.compute_class_prec(i)
-            class_f1score = round(class_f1score, 4)
+            # Compute class metrics
+            class_prec = round(metrics.compute_class_prec(i), 4)
+            class_rec = round(metrics.compute_class_rec(i), 4)
+            class_f1score = round(metrics.compute_class_f1score(i), 4)
             print(f"F1-Score of class {class_names[i]}: {class_f1score}")
-            class_f1scores.append(class_f1score)
 
+            # Append class metrics
+            class_precs.append(class_prec)
+            class_recs.append(class_rec)
+            class_f1scores.append(class_f1score)
         print('\n')
 
         # Calculate epoch loss
         epoch_loss = batch_loss / len(dataloader.dataset)
+
+        # Getting macro prec
+        epoch_macro_prec = np.array(class_precs)
+        epoch_macro_prec = np.mean(epoch_macro_prec)
+        epoch_macro_prec = round(epoch_macro_prec, 4)
+
+        # Getting macro rec
+        epoch_macro_rec = np.array(class_recs)
+        epoch_macro_rec = np.mean(epoch_macro_rec)
+        epoch_macro_rec = round(epoch_macro_rec, 4)
 
         # Get macro f1-score
         epoch_macro_f1score = np.array(class_f1scores)
         epoch_macro_f1score = np.mean(epoch_macro_f1score)
         epoch_macro_f1score = round(epoch_macro_f1score, 4)
 
-        return epoch_loss, epoch_macro_f1score
+        epoch_metrics = {}
+        epoch_metrics["epoch_loss"] = epoch_loss
+        epoch_metrics["epoch_macro_prec"] = epoch_macro_prec
+        epoch_metrics["epoch_macro_rec"] = epoch_macro_rec
+        epoch_metrics["epoch_macro_f1score"] = epoch_macro_f1score
+
+        return epoch_metrics
 
 
 def training(params):
@@ -502,10 +557,12 @@ def training(params):
     train_loader = dataloaders["train"]
     valid_loader = dataloaders["valid"]
 
+    # Create list metrics
     train_losses = []
-    train_accs = []
     valid_losses = []
-    valid_accs = []
+
+    train_f1scores = []
+    valid_f1scores = []
 
     # Getting total steps
     steps = len(train_loader)
@@ -525,11 +582,15 @@ def training(params):
         # Start training
         model.train()
         start_train.record()
-        model, train_loss, train_acc = one_epoch(params, True)
+        model, epoch_metrics = one_epoch(params, True)
         end_train.record()
 
         # Waits for everything to finish running
         cuda.synchronize()
+
+        # Extracting train epoch metrics
+        train_loss = epoch_metrics["epoch_loss"]
+        train_f1score = epoch_metrics["epoch_macro_f1score"]
 
         # Calculate total time per epoch
         epoch_time = start_train.elapsed_time(end_train)
@@ -544,15 +605,20 @@ def training(params):
         # Getting valid losses
         model.eval()
         params["dataloader"] = valid_loader
-        model, valid_loss, valid_acc = one_epoch(params, True)
+        epoch_metrics = one_epoch(params, False)
+
+        # Extracting valid epoch metrics
+        valid_loss = epoch_metrics["epoch_loss"]
+        valid_f1score = epoch_metrics["epoch_macro_f1score"]
 
         # Adding losses
         train_losses.append(train_loss)
-        train_acc = round(train_acc, 4)
-        train_accs.append(train_acc)
-        valid_acc = round(valid_acc, 4)
+        train_f1score = round(train_f1score, 4)
+        train_f1scores.append(train_f1score)
+
         valid_losses.append(valid_loss)
-        valid_accs.append(valid_acc)
+        valid_f1score = round(valid_f1score, 4)
+        valid_f1scores.append(valid_f1score)
 
         # Create new df and add data
         df = pd.DataFrame([[epoch, epoch_time, step_time,
@@ -562,13 +628,13 @@ def training(params):
         # Write to csv file
         df.to_csv(csv_file, mode='a', header=False, index=False)
 
-        print(f'|Epoch {epoch} | Valid loss {valid_loss} | Macro F1-Score: {valid_acc}\n')
+        print(f'|Epoch {epoch} | Valid loss {valid_loss} | Macro F1-Score: {valid_f1score}\n')
 
     dict_losses = {}
     dict_losses["train_losses"] = train_losses
-    dict_losses["train_accs"] = train_accs
+    dict_losses["train_f1scores"] = train_f1scores
     dict_losses["valid_losses"] = valid_losses
-    dict_losses["valid_accs"] = valid_accs
+    dict_losses["valid_f1scores"] = valid_f1scores
 
     return dict_losses
 

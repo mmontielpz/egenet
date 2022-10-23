@@ -1,3 +1,4 @@
+import math
 import torch.nn as nn
 import numpy as np
 
@@ -31,24 +32,50 @@ class Metrics():
         classification = (pred == target)
         return classification
 
-    def compute_class_recall(self, class_idx):
-        return self.tp[class_idx] / (self.tp[class_idx] + self.fn[class_idx])
+    def compute_class_rec(self, class_idx):
+        recall = self.tp[class_idx] / (self.tp[class_idx] + self.fn[class_idx])
+
+        if self.tp[class_idx] == 0 and self.fn[class_idx] == 0:
+            recall = 0.0
+
+        elif math.isnan(recall):
+            recall = 0.0
+
+        return recall
 
     def compute_class_prec(self, class_idx):
-        return self.tp[class_idx] / (self.tp[class_idx] + self.fp[class_idx])
+        prec = self.tp[class_idx] / (self.tp[class_idx] + self.fp[class_idx])
+
+        if self.tp[class_idx] == 0 and self.fp[class_idx] == 0:
+            prec = 0.0
+
+        if math.isnan(prec):
+            prec = 0.0
+
+        return prec
 
     def compute_class_tnr(self, class_idx):
         return self.tn[class_idx] / (self.tn[class_idx] + self.fp[class_idx])
 
     def compute_class_ba(self, class_idx):
         tnr = self.compute_class_tnr(class_idx)
-        tpr = self.compute_class_recall(class_idx)
+        tpr = self.compute_class_rec(class_idx)
         return (tnr + tpr) / 2
 
     def compute_class_f1score(self, class_idx):
         ppv = self.compute_class_prec(class_idx)
-        tpr = self.compute_class_recall(class_idx)
-        return (ppv * tpr) / (ppv + tpr)
+        tpr = self.compute_class_rec(class_idx)
+
+        if ppv == 0 and tpr == 0:
+            return 0.0
+
+        # Compute f1-score
+        f1score = ((ppv * tpr) / (ppv + tpr)) * 2
+
+        if math.isnan(f1score):
+            f1score = 0.0
+
+        return f1score
 
     def compute_tot_accuracy(self):
         return (self.tot_tp + self.tot_tn) / (self.tot_tp + self.tot_tn + self.tot_fp + self.tot_fn)
