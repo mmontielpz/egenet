@@ -8,8 +8,8 @@ import scipy.stats as stats
 import seaborn as sns
 import matplotlib.pyplot as plt
 
+from modules.mltools import compute_class_roc
 from modules.utils import map_classes
-
 
 assert pathmagic
 
@@ -315,4 +315,103 @@ def plot_cm(cm, fig_name, debug=True):
 
     plt.draw()
     plt.savefig(fig_name, format='svg', dpi=300)
+    plt.close()
+
+
+def create_triangle(tpr_0, tpr_1, fpr_0, fpr_1):
+    plt.plot([tpr_0, tpr_1], [fpr_0, fpr_1], '-', lw=2, color='#4285F4')
+    plt.plot([tpr_0, tpr_1], [fpr_1, fpr_1], '-', lw=2, color='#4285F4')
+    plt.plot([tpr_0, tpr_0], [fpr_0, fpr_1], '-', lw=2, color='#4285F4')
+    # print('area: ', (tpr_0 - tpr_1) * (fpr_0 - fpr_1) / 2)
+
+
+def create_rectangle(tpr_0, fpr_0):
+    plt.plot([tpr_0, tpr_0], [fpr_0, 0], '-', lw=2, color='#4285F4')
+
+
+# def plot_roc(data, class_id, points, fig_name, debug=True):
+#
+#     for point in range(points):
+#
+#         roc = compute_roc_class(class_id, data["gt"], data["preds"],
+#                                 data["probs_preds"], points=5 + 2 * point)
+#
+#         fpr, tpr = roc[:, 0], roc[:, 1]
+#
+#         plt.scatter(fpr, tpr, color="#0F9D58", s=100)
+#         # plt.plot([0, 1], [0, 1], "b--")
+#         # plt.plot([1, 0], [0, 0], "k-", lw=2, color="#4285F4")
+#
+#         plt.title("ROC Curve", fontsize=20)
+#         plt.xlabel("False Positive Rate", fontsize=16)
+#         plt.ylabel("True Positive Rate", fontsize=16)
+#
+#         for j in range(5 + 2 * point):
+#             create_rectangle(fpr[j], tpr[j])
+#         for k in range(5 + 2 * point):
+#             create_triangle(fpr[k], fpr[k + 1], tpr[k], tpr[k + 1])
+
+
+def plot_class_roc_auc(tpr, fpr,  auc, fig_name, debug=True):
+
+    # plt.plot(tpr, fpr, linestyle='--', marker='o', color='darkorange', lw = 2, label='ROC curve', clip_on=False)
+    plt.plot(tpr, fpr, linestyle='--', marker='o', color='darkorange', lw = 2, clip_on=False)
+
+    plt.plot([0, 1], [0, 1], color='navy', linestyle='--', label=None)
+    plt.xlim([-0.05, 1.05])
+    plt.ylim([-0.05, 1.05])
+
+    plt.xlabel('False Positive Rate')
+    plt.ylabel('True Positive Rate')
+    plt.title('AUROC curve, AUC=%.4f' % auc)
+    # plt.legend(loc="lower right")
+
+    if debug:
+        plt.show()
+
+    plt.draw()
+    if fig_name:
+        plt.savefig(fig_name, format='svg', dpi=300)
+    plt.close()
+
+
+def plot_multiclass_roc_auc(num_classes, data, thresholds, fig_name, debug=True):
+
+    for class_id in range(num_classes):
+
+        # Compute class observations
+        tpr, fpr, auc = compute_class_roc(class_id, data["gt"], data["pred"], data["prob"], thresholds)
+
+        # Create label legend
+        legend_ = str(class_id) + " vs Rest (AUC=%0.4f)" % (auc)
+
+        # Plot auroc
+        plt.plot(
+            tpr,
+            fpr,
+            marker='o',
+            markersize=4,
+            clip_on=False,
+            label=legend_
+        )
+
+    plt.plot([0, 1], [0, 1], color='navy', linestyle='--', label=None)
+    plt.xlim([-0.05, 1.05])
+    plt.ylim([-0.05, 1.05])
+
+    plt.xlabel('False Positive Rate')
+    plt.ylabel('True Positive Rate')
+    # plt.title('AUROC curve, AUC=%.4f' % auc)
+
+    # Avoid duplicates label legends
+    handles, labels = plt.gca().get_legend_handles_labels()
+    by_label = dict(zip(labels, handles))
+    plt.legend(by_label.values(), by_label.keys(), loc="lower right")
+
+    if debug:
+        plt.show()
+
+    plt.draw()
+    if fig_name:
+        plt.savefig(fig_name, format='svg', dpi=300)
     plt.close()

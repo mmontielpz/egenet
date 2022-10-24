@@ -8,7 +8,8 @@ class Metrics():
     def __init__(self, class_names):
         self.tot_classes = len(class_names)
 
-        # self.gt_classes = list([] for i in range(self.tot_classes))
+        self.pred_class_values = list([] for i in range(self.tot_classes))
+        self.prob_class_values = list([] for i in range(self.tot_classes))
 
         self.gt_values = []
         self.pred_values = []

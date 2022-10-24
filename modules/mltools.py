@@ -686,18 +686,7 @@ def predict(img, model, topk=5):
     return top_probs, top_labels, top_classes
 
 
-def roc_from_scratch(probabilities, y_test, partitions=100):
-    roc = np.array([])
-    for i in range(partitions + 1):
-
-        threshold_vector = np.greater_equal(probabilities, i / partitions).astype(int)
-        tpr, fpr = true_false_positive(threshold_vector, y_test)
-        roc = np.append(roc, [fpr, tpr])
-
-    return roc.reshape(-1, 2)
-
-
-def compute_predictions(class_id, gt, preds, prob_preds):
+def compute_class_observations(class_id, gt, preds, prob_preds, threshold):
 
     tp = 0
     fp = 0
@@ -713,7 +702,8 @@ def compute_predictions(class_id, gt, preds, prob_preds):
             # True positive
             if actual_value == pred_value:
 
-                if pred_prob == 1:
+                # Check threshold
+                if pred_prob >= threshold:
                     tp += 1
                 else:
                     fn += 1
@@ -747,11 +737,12 @@ def compute_tpr(tp, fn):
 
     return tpr
 
+
 def compute_fpr(fp, tn):
     if fp == 0 and tn == 0:
         return 0
 
-    fpr = fp / (fp + tn)
+    fpr = fp / (tn + fp)
     fpr = round(fpr, 4)
 
     if math.isnan(fpr):
@@ -760,25 +751,37 @@ def compute_fpr(fp, tn):
     return fpr
 
 
-def compute_roc_class(class_id, gt, preds, probs_preds, points=100):
-    roc = np.array([])
+def compute_class_roc(class_id, gt, preds, probs_preds, thresholds):
 
-    for i in range(points + 1):
+    roc_points = []
 
-        # Getting threshold value
-        th_vector = np.greater_equal(probs_preds, i / points).astype(int)
+    for th in thresholds:
 
         # Compute predictions with specific prob threshold
-        tp, fp, tn, fn = compute_predictions(class_id, gt, preds, th_vector)
+        tp, fp, tn, fn = compute_class_observations(class_id, gt, preds, probs_preds, th)
 
         # Compute tpr and fpr
         tpr = compute_tpr(tp, fn)
         fpr = compute_fpr(fp, tn)
 
-        # Add roc
-        roc = np.append(roc, [fpr, tpr])
+        # Add roc point
+        roc_points.append([fpr, tpr])
 
-    return roc.reshape(-1, 2)
+    # Adjusting points
+    fprs = []
+    tprs = []
+
+    for i in range(len(roc_points)-1):
+        point1 = roc_points[i]
+        point2 = roc_points[i+1]
+
+        tprs.append([point1[0], point2[0]])
+        fprs.append([point1[1], point2[1]])
+
+    # Compute AUC
+    auc = sum(np.trapz(tprs, fprs)) + 1
+
+    return tprs, fprs, auc
 
 
 def activation_map(feature_conv, weight_softmax, class_idx):
