@@ -1,11 +1,11 @@
 import pathmagic
 
+import math
 import torch
+import random
 import torch.nn as nn
 import torch.cuda as cuda
 import torch.optim as optim
-# import torch.nn.functional as F
-import random
 import numpy as np
 import pandas as pd
 import albumentations as A
@@ -684,6 +684,101 @@ def predict(img, model, topk=5):
     top_classes = [model.class_id_to_name[label] for label in top_labels]
 
     return top_probs, top_labels, top_classes
+
+
+def roc_from_scratch(probabilities, y_test, partitions=100):
+    roc = np.array([])
+    for i in range(partitions + 1):
+
+        threshold_vector = np.greater_equal(probabilities, i / partitions).astype(int)
+        tpr, fpr = true_false_positive(threshold_vector, y_test)
+        roc = np.append(roc, [fpr, tpr])
+
+    return roc.reshape(-1, 2)
+
+
+def compute_predictions(class_id, gt, preds, prob_preds):
+
+    tp = 0
+    fp = 0
+    tn = 0
+    fn = 0
+
+    # Extract sample by sample
+    for actual_value, pred_value, pred_prob in zip(gt, preds, prob_preds):
+
+        # True positives or False negatives
+        if actual_value == class_id:
+
+            # True positive
+            if actual_value == pred_value:
+
+                if pred_prob == 1:
+                    tp += 1
+                else:
+                    fn += 1
+
+            # False negative
+            else:
+                fn += 1
+        # False positive or true negatives
+        else:
+
+            # False positive
+            if pred_value == class_id:
+                fp += 1
+
+            # True negative
+            else:
+                tn += 1
+
+    return tp, fp, tn, fn
+
+
+def compute_tpr(tp, fn):
+    if tp == 0 and fn == 0:
+        return 0
+
+    tpr = tp / (tp + fn)
+    tpr = round(tpr, 4)
+
+    if math.isnan(tpr):
+        return 0
+
+    return tpr
+
+def compute_fpr(fp, tn):
+    if fp == 0 and tn == 0:
+        return 0
+
+    fpr = fp / (fp + tn)
+    fpr = round(fpr, 4)
+
+    if math.isnan(fpr):
+        return 0
+
+    return fpr
+
+
+def compute_roc_class(class_id, gt, preds, probs_preds, points=100):
+    roc = np.array([])
+
+    for i in range(points + 1):
+
+        # Getting threshold value
+        th_vector = np.greater_equal(probs_preds, i / points).astype(int)
+
+        # Compute predictions with specific prob threshold
+        tp, fp, tn, fn = compute_predictions(class_id, gt, preds, th_vector)
+
+        # Compute tpr and fpr
+        tpr = compute_tpr(tp, fn)
+        fpr = compute_fpr(fp, tn)
+
+        # Add roc
+        roc = np.append(roc, [fpr, tpr])
+
+    return roc.reshape(-1, 2)
 
 
 def activation_map(feature_conv, weight_softmax, class_idx):
