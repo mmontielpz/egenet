@@ -1,6 +1,7 @@
 import pathmagic
 
 import math
+import torch
 import numpy as np
 
 import scipy.stats as stats
@@ -63,6 +64,27 @@ def show_sample(img, label, ax=None):
     ax.imshow(img)
 
     plt.show()
+
+
+def show_noise(orig_img, noise_img, label=None, ax=None):
+
+    if not ax:
+        fig, ax = plt.subplots(nrows=1, ncols=2)
+
+    ax[0].grid(False)
+    ax[1].grid(False)
+
+    ax[0].set_xticks([])
+    ax[1].set_yticks([])
+
+    ax[0].set_xlabel("Original")
+    ax[1].set_xlabel(label)
+
+    ax[0].imshow(orig_img)
+    ax[1].imshow(noise_img)
+
+    plt.show()
+
 
 
 def show_batch(n_samples, samples, ax=None):
@@ -236,6 +258,9 @@ def plot_classification(sample, prediction):
     # Get sample
     img, title_ = sample
 
+    # Convert img tensor to numpy array
+    img = np.array(img).astype(np.float32)
+
     # Plot img
     plt.title(title_)
     ax.imshow(img)
@@ -316,40 +341,6 @@ def plot_cm(cm, fig_name, debug=True):
     plt.draw()
     plt.savefig(fig_name, format='svg', dpi=300)
     plt.close()
-
-
-def create_triangle(tpr_0, tpr_1, fpr_0, fpr_1):
-    plt.plot([tpr_0, tpr_1], [fpr_0, fpr_1], '-', lw=2, color='#4285F4')
-    plt.plot([tpr_0, tpr_1], [fpr_1, fpr_1], '-', lw=2, color='#4285F4')
-    plt.plot([tpr_0, tpr_0], [fpr_0, fpr_1], '-', lw=2, color='#4285F4')
-    # print('area: ', (tpr_0 - tpr_1) * (fpr_0 - fpr_1) / 2)
-
-
-def create_rectangle(tpr_0, fpr_0):
-    plt.plot([tpr_0, tpr_0], [fpr_0, 0], '-', lw=2, color='#4285F4')
-
-
-# def plot_roc(data, class_id, points, fig_name, debug=True):
-#
-#     for point in range(points):
-#
-#         roc = compute_roc_class(class_id, data["gt"], data["preds"],
-#                                 data["probs_preds"], points=5 + 2 * point)
-#
-#         fpr, tpr = roc[:, 0], roc[:, 1]
-#
-#         plt.scatter(fpr, tpr, color="#0F9D58", s=100)
-#         # plt.plot([0, 1], [0, 1], "b--")
-#         # plt.plot([1, 0], [0, 0], "k-", lw=2, color="#4285F4")
-#
-#         plt.title("ROC Curve", fontsize=20)
-#         plt.xlabel("False Positive Rate", fontsize=16)
-#         plt.ylabel("True Positive Rate", fontsize=16)
-#
-#         for j in range(5 + 2 * point):
-#             create_rectangle(fpr[j], tpr[j])
-#         for k in range(5 + 2 * point):
-#             create_triangle(fpr[k], fpr[k + 1], tpr[k], tpr[k + 1])
 
 
 def plot_class_roc_auc(tpr, fpr,  auc, fig_name, debug=True):

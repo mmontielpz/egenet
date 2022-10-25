@@ -43,6 +43,9 @@ class GTSRBDataset(Dataset):
             # Get all class samples by class id
             class_samples = self.annotations.loc[self.annotations["label"] == class_id]
 
+            # Shuffling class samples
+            class_samples = class_samples.sample(frac=1)
+
             # Select a random sample from class samples
             class_sample = class_samples.sample()
 
@@ -79,7 +82,6 @@ class GTSRBDataset(Dataset):
 
         return img, label
 
-
     def __len__(self):
         return len(self.annotations)
 
@@ -105,15 +107,3 @@ class GTSRBDataset(Dataset):
         label = torch.as_tensor(label, dtype=torch.int64)
 
         return img, label
-
-"""
-# Iterate dataset
-x, y = next(iter(dataset))
-
-# Get sample by class name
-img, label = dataset.get_item_by_class("Stop")
-
-print(img)
-print(label)
-
-"""

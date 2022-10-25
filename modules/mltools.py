@@ -25,6 +25,10 @@ from modules.utils import (
     get_path, map_classes
 )
 
+from modules.aug import (
+    add_shadow, add_darken, add_brighten
+)
+
 assert pathmagic
 
 
@@ -804,3 +808,30 @@ def activation_map(feature_conv, weight_softmax, class_idx):
     return activation_map
 
 
+def add_noise(img, type_noise):
+
+    # Adding shadow noise
+    if type_noise.lower() == "shadow":
+        n_shadows = 8
+        img = add_shadow(img, n_shadows)
+
+    elif type_noise.lower() == "dark":
+        img = add_darken(img)
+
+    elif type_noise.lower() == "bright":
+        img = add_brighten(img)
+
+    else:
+        raise ValueError(f"{type_noise} doesn't exists")
+
+    # Cast to float32
+    img = img.astype(np.float32)
+
+    # Validate min and max values of im
+    if img.max() > 1.0:
+        img[img > 1.0] = 1.0
+
+    elif img.min() < 0.0:
+        img[img < 0.0] = 0.0
+
+    return img
