@@ -26,7 +26,8 @@ from modules.utils import (
 )
 
 from modules.aug import (
-    add_shadow, add_darken, add_brighten
+    add_shadow, add_darken, add_brighten,
+    add_snow, add_rain
 )
 
 assert pathmagic
@@ -820,6 +821,12 @@ def add_noise(img, type_noise):
 
     elif type_noise.lower() == "bright":
         img = add_brighten(img)
+
+    elif type_noise.lower() == "snow":
+        img = add_snow(img)
+
+    elif type_noise.lower() == "rain":
+        img = add_rain(img)
 
     else:
         raise ValueError(f"{type_noise} doesn't exists")
