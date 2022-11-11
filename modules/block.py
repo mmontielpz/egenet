@@ -70,14 +70,94 @@ class EffConv(nn.Module):
         return x
 
 
+class REUFunction(torch.autograd.Function):
+    """The Rectified Exponential Unit (REU) activation function.
+        REU(x) = max(0, x) + min(0, x*e^(x)
+        Function
+        if x > 0 --> x
+        if x <= 0 --> x * e^(x)
+        Gradient
+        if x >= 0 --> 1
+        if x < 0 --> e^(x) * (x + 1)
+    """
+
+    @staticmethod
+    def forward(ctx, data: torch.Tensor) -> torch.Tensor:
+        """Performs a forward pass."""
+
+        ctx.save_for_backward(data)
+        return torch.where(data <= 0.0, data * torch.exp(data), data)
+
+    @staticmethod
+    def backward(ctx, grad_output: torch.Tensor) -> torch.Tensor:
+        """Performs a backpropagation."""
+
+        (data, ) = ctx.saved_tensors
+        grad = torch.where(data >= 0.0, 1.0, torch.exp(data) * (data + 1))
+        return grad_output * grad
+
+
+class REU(nn.Module):
+
+    def forward(self, x):
+        return REUFunction.apply(x)
 
 
 
+class LWTBlock(nn.Module):
+    def __init__(self, fmap_size, in_fts, out_fts, stride, exp_ratio):
+        super().__init__()
+
+        # Expand Features
+        exp_fts = in_fts * exp_ratio
+
+        # Create list of block operations
+        self.ops = nn.ModuleList()
+
+        # Validate feature map can apply efficient convolution
+        if fmap_size > 7:
+
+            self.ops += [
+                    # Pointwise-linear (Downsampling)
+                    nn.Conv2d(in_fts, exp_fts, 1, stride, 0, bias=False),
+                    # Efficient Convolution 
+                    EffConv(exp_fts, out_fts),
+                    nn.BatchNorm2d(out_fts), 
+                    REU()
+                    ]
+        else:
+
+            self.ops += [
+                    # Depthwise (Downsampling or not)
+                    nn.Conv2d(in_fts, exp_fts, kernel_size=3, stride=stride, padding=1, bias=False),
+                    # Pointwise
+                    nn.Conv2d(exp_fts, out_fts, kernel_size=1),
+                    nn.BatchNorm2d(out_fts),
+                    REU()
+                    ]
+
+    def forward(self, x):
+
+        for op in self.ops:
+            x = op(x)
+
+        return x
 
 
 # Tests
-x = torch.randn((1, 3, 224, 224))
+
+# Testing Efficient Convolution Operation
+# x = torch.randn((1, 3, 224, 224))
+# x = x.to("cuda")
+# effconv = EffConv(3, 6)
+# effconv = effconv.to("cuda")
+# print(effconv(x).shape)
+
+
+# Testing Light Weight Block
+x = torch.rand((1, 3, 224, 224))
 x = x.to("cuda")
-effconv = EffConv(3, 6)
-effconv = effconv.to("cuda")
-print(effconv(x).shape)
+lwtblock = LWTBlock(224, 3, 6, 2, 2)
+lwtblock = lwtblock.to("cuda")
+print(lwtblock(x))
+print(lwtblock(x).shape)
