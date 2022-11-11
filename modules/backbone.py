@@ -1,6 +1,10 @@
 import pathmagic
+
 import torch.nn as nn
-from modules.block import build_block, LinearBlock
+
+from modules.block import (
+        build_block, get_block_ops
+)
 
 from torchvision import models
 
@@ -8,8 +12,8 @@ assert pathmagic
 
 
 def build_backbone(cfg):
-    if cfg.MODEL.BACKBONE.NAME.lower() == 'efficientnetv2':
-        model = EfficientNetV2(cfg)
+    if cfg.MODEL.BACKBONE_NAME.lower() == 'nca':
+        model = NCA(cfg)
 
     elif cfg.MODEL.BACKBONE.NAME.lower() == 'resnet18':
 
@@ -65,119 +69,119 @@ def build_backbone(cfg):
     return model
 
 
-class EfficientNetV2(nn.Module):
+class NCA(nn.Module):
     def __init__(self, cfg):
         super().__init__()
 
         self.cfg = cfg
+
         self.feature_map = cfg.MODEL.IMAGE_SIZE
-        self.exp = cfg.MODEL.BACKBONE.EXP
-        self.many_samples = cfg.MODEL.BACKBONE.MANY_SAMPLES
+        self.init_exp_ratio = cfg.MODEL.INIT_EXP_RATIO
+        self.exp_ratio = cfg.MODEL.EXP_RATIO
+        self.max_fts = cfg.MODEL.MAX_FEATURES
+        self.min_fts = self.max_fts // cfg.MODEL.MIN_FEATURES_RATIO
+        # self.fmap_blocks = cfg.MODEL.FMAPOUT_BLOCKS
 
-        self.fmapout = cfg.MODEL.BACKBONE.OUTPUT_SIZE
-        self.in_fts = cfg.MODEL.BACKBONE.INPUT_FEATURES
-        self.out_fts = cfg.MODEL.BACKBONE.OUTPUT_FEATURES
+        self.clf_last_fmap = cfg.MODEL.CLF_FMAPOUT
+        self.fe_last_fmap = cfg.MODEL.FE_FMAPOUT
 
-        self.num_cls = cfg.MODEL.BACKBONE.NUM_CLASSES
-        self.fe = self.create_feature_extractor()
-        self.clf = self.create_classifier()
-        self.model = self.fe + self.clf
+        self.in_fts = 3
+        self.red_ratio = 1
+        self.stride = 1
+        self.num_block = 1
+        self.bottleneck = False
+
+        if cfg.MODEL.BACKBONE_MODE:
+            self.num_cls = cfg.MODEL.NUM_CLASSES
+            self.fe = self.create_feature_extractor()
+            self.clf = self.create_classifier()
+            self.model = self.fe + self.clf
+        else:
+            self.model = self.create_feature_extractor()
+
 
     def create_feature_extractor(self):
         fe = nn.ModuleList()
 
-        self.out_fts = self.in_fts * self.exp
-        stride = 1
-        padding = 1
-        count = 0
-
-        while self.feature_map > self.fmapout:
-
-            count += 1
-
-            # Change stride size
-            if count >= 2:
-                stride = 2
-
-                # Check if feature map is divisible by 2
-                remainder = self.feature_map % 2
-                is_divisible = remainder == 0
-
-                if is_divisible:
-                    padding = 1
-                else:
-                    padding = 0
-
-                # Adding Block
-                fe += [
-                    build_block(self.cfg, self.in_fts, self.out_fts,
-                                stride, padding, self.many_samples, self.exp)
-                ]
-
-                # Setting new input features as before output features
-                self.in_fts = self.out_fts
-                self.out_fts = self.in_fts * self.exp
-
-                # Calculate new feature map
-                self.feature_map = self.feature_map // stride
-
+        # First out fts
         self.out_fts = self.in_fts
+
+        # Building backbone/feature extractor
+        while (self.feature_map // 2) >= self.fe_last_fmap:
+
+            # Getting block operations
+            self.bottleneck, self.stride, self.exp_ratio, self.out_fts = get_block_ops(
+                    self.num_block, self.bottleneck, self.max_fts, self.min_fts, self.out_fts,
+                    self.stride, self.init_exp_ratio, self.exp_ratio, self.red_ratio)
+
+            # Adding a block
+            fe += [
+                    build_block(self.cfg, self.feature_map, self.in_fts, self.out_fts,
+                        self.stride, self.exp_ratio)
+                    ]
+
+            # Get new feature map size
+            self.feature_map = self.feature_map // self.stride
+
+            # Update input features
+            self.in_fts = self.out_fts
+
+            # Counting num of blocks
+            self.num_block += 1
+
+        # Setting total num of blocks
+        self.tot_block = self.num_block
 
         return fe
 
     def create_classifier(self):
-
-        # Getting output features to flatten
-        self.in_fts = self.out_fts * self.feature_map ** 2
-        self.out_fts = self.in_fts // 4
-
-        # Classifier
         clf = nn.ModuleList()
-        clf_layer = 0
 
-        while self.feature_map > 1:
+        # Flatten features
+        self.in_fts = self.in_fts * self.clf_last_fmap ** 2
 
-            clf_layer += 1
-
-            clf += [
-                LinearBlock(self.in_fts, self.out_fts)
-            ]
-
-            self.in_fts = self.out_fts
-            self.out_fts = self.in_fts // 2
-
-            self.feature_map = self.feature_map // 2
-
-        # Flatten final out fts
-        self.out_fts = self.in_fts
-        self.out_fts = self.out_fts * self.feature_map ** 2
-
-        # Adding last linear layer
+        # Creating list of operations for classifier
         clf += [
-            nn.Linear(self.out_fts, self.out_fts),
-            nn.SiLU(),
-            nn.Dropout(),
-            nn.Linear(self.out_fts, self.num_cls),
+                nn.AdaptiveAvgPool2d(self.clf_last_fmap),
+                nn.Linear(in_features=self.in_fts, out_features=self.num_cls)
         ]
 
         return clf
 
-    def forward(self, x):
+
+    def classification(self, x):
 
         for layer in self.model:
 
-            if isinstance(layer, LinearBlock):
+            if isinstance(layer, nn.Linear):
                 x = layer(x.flatten(1))
+
             else:
                 x = layer(x)
 
         return x
 
 
+    def forward(self, x):
+
+        if self.cfg.MODEL.BACKBONE_MODE:
+            x = self.classification(x)
+        else:
+            x = self.feature_extraction(x)
+
+        return x
+
+    
+
 # Backbone tests
 # import torch
 # from config import cfg
-#
+
 # x = torch.randn(1, 3, 224, 224)
+# x = x.to("cuda")
+
 # model = build_backbone(cfg)
+# model = model.to("cuda")
+
+# print(model(x))
 # print(model(x).shape)

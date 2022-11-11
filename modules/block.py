@@ -4,11 +4,61 @@ import torch.nn as nn
 
 def build_block(cfg, *args):
 
-    if cfg.MODEL.BACKBONE.BLOCK_NAME.lower() == 'fusedmbconv':
-        # return FusedMBConv(*args)
-        pass
+    if cfg.MODEL.BLOCK_NAME.lower() == 'lwt':
+        return LWTBlock(*args)
     else:
         raise ValueError(f"{cfg.MODEL.BLOCK_NAME.lower()} doesn't exists")
+
+
+def get_block_ops(num_block, bottleneck, max_fts, min_fts, fts, stride,
+        init_exp_ratio, exp_ratio, red_ratio):
+
+    # Check if have a bottleneck (features >= max allowed features)
+    if fts >= max_fts or bottleneck:
+
+        # Apply reduction of features to reach the minimum number of features set
+        if bottleneck:
+            red_fts = fts
+
+            if red_fts <= min_fts:
+                red_fts = min_fts
+            else:
+                red_fts = red_fts // 2
+
+        else:
+            red_fts = max_fts // 2
+
+        bottleneck = True
+
+    else:
+
+        # Validate first block to half feature map and expand features
+        if fts == 3:
+            stride = 2
+            exp_ratio = init_exp_ratio
+            red_ratio = 1
+
+        else:
+
+            if num_block <= 2:
+                stride = 2
+
+            # Get divisible red ratio
+            if exp_ratio == 1:
+                red_ratio == 1
+
+            else:
+                red_ratio = exp_ratio // 2
+
+        exp_fts = fts * exp_ratio
+        red_fts = exp_fts // red_ratio
+
+        # Validate no superpass max fts
+        if red_fts >= max_fts:
+            red_fts = max_fts
+
+    return bottleneck, stride, exp_ratio, red_fts
+
 
 
 class EffConv(nn.Module):
@@ -155,9 +205,9 @@ class LWTBlock(nn.Module):
 
 
 # Testing Light Weight Block
-x = torch.rand((1, 3, 224, 224))
-x = x.to("cuda")
-lwtblock = LWTBlock(224, 3, 6, 2, 2)
-lwtblock = lwtblock.to("cuda")
-print(lwtblock(x))
-print(lwtblock(x).shape)
+# x = torch.rand((1, 3, 224, 224))
+# x = x.to("cuda")
+# lwtblock = LWTBlock(224, 3, 6, 2, 2)
+# lwtblock = lwtblock.to("cuda")
+# print(lwtblock(x))
+# print(lwtblock(x).shape)
