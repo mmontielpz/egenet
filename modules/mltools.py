@@ -14,7 +14,7 @@ from albumentations.pytorch import ToTensorV2
 from tqdm import tqdm
 from torch.utils.data import DataLoader
 
-import torchvision.datasets as datasets
+# import torchvision.datasets as datasets
 
 
 from modules.dataset import GTSRBDataset
@@ -141,49 +141,25 @@ def load_dataset(cfg):
 
         data_path += "gtsrb/"
 
-        if cfg.DATASET.TYPE.lower() == 'folder':
+        # Read GT Train, Valid, Test
+        csv_train = data_path + "gt_train.csv"
+        csv_valid = data_path + "gt_valid.csv"
+        csv_test = data_path + "gt_test.csv"
 
-            # Create train dataset
-            train_dataset = datasets.ImageFolder(
-                data_path + 'train/',
-                transform=Transforms(cfg.MODEL.IMAGE_SIZE)
-            )
+        df_train = pd.read_csv(csv_train, sep=";", engine="python")
+        df_valid = pd.read_csv(csv_valid, sep=";", engine="python")
+        df_test = pd.read_csv(csv_test, sep=";", engine="python")
 
-            # Create valid dataset
-            valid_dataset = datasets.ImageFolder(
-                data_path + 'valid/',
-                transform=Transforms(cfg.MODEL.IMAGE_SIZE)
-            )
+        # Create Data transformation
+        transform = Transforms(img_size=cfg.DATASET.IMAGE_SIZE)
 
-            # Create test dataset
-            test_dataset = datasets.ImageFolder(
-                data_path + 'test/',
-                transform=Transforms(cfg.MODEL.IMAGE_SIZE)
-            )
+        # Create Dataset
+        train_dataset = GTSRBDataset(df_train, data_path, transform)
+        # Create Dataset
+        valid_dataset = GTSRBDataset(df_valid, data_path, transform)
 
-        elif cfg.DATASET.TYPE.lower() == 'dataframe':
-
-            dataset_path = "/home/miguel/datasets/originals/gtsrb/dataset/"
-
-            # Read GT Train, Valid, Test
-            csv_train = dataset_path + "gt_train.csv"
-            csv_valid = dataset_path + "gt_valid.csv"
-            csv_test = dataset_path + "gt_test.csv"
-
-            df_train = pd.read_csv(csv_train, sep=";", engine="python")
-            df_valid = pd.read_csv(csv_valid, sep=";", engine="python")
-            df_test = pd.read_csv(csv_test, sep=";", engine="python")
-
-            # Create Data transformation
-            transform = Transforms(img_size=224)
-
-            # Create Dataset
-            train_dataset = GTSRBDataset(df_train, dataset_path, transform)
-            # Create Dataset
-            valid_dataset = GTSRBDataset(df_valid, dataset_path, transform)
-
-            # Create Dataset
-            test_dataset = GTSRBDataset(df_test, dataset_path, transform)
+        # Create Dataset
+        test_dataset = GTSRBDataset(df_test, data_path, transform)
 
         dataset = {}
         dataset["train"] = train_dataset
@@ -202,24 +178,24 @@ def load_dataloaders(dataset, cfg):
 
     train_dataloader = DataLoader(
         dataset=dataset["train"],
-        batch_size=cfg.SOLVER.BATCH_SIZE,
-        num_workers=cfg.SOLVER.NUM_WORKERS,
+        batch_size=cfg.DATASET.BATCH_SIZE,
+        num_workers=cfg.DATASET.NUM_WORKERS,
         drop_last=False,
         shuffle=True,
     )
 
     valid_dataloader = DataLoader(
         dataset=dataset["valid"],
-        batch_size=cfg.SOLVER.BATCH_SIZE,
-        num_workers=cfg.SOLVER.NUM_WORKERS,
+        batch_size=cfg.DATASET.BATCH_SIZE,
+        num_workers=cfg.DATASET.NUM_WORKERS,
         drop_last=False,
         shuffle=True,
     )
 
     test_dataloader = DataLoader(
         dataset=dataset["test"],
-        batch_size=cfg.SOLVER.BATCH_SIZE,
-        num_workers=cfg.SOLVER.NUM_WORKERS,
+        batch_size=cfg.DATASET.BATCH_SIZE,
+        num_workers=cfg.DATASET.NUM_WORKERS,
         drop_last=False,
         shuffle=True,
     )
