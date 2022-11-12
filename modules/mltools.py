@@ -228,7 +228,7 @@ def load_ckp(ckp_cfg, mode):
         train_path = get_path('train')
 
         # Loading model checkpoint
-        model_ckp = train_path + cfg.MODEL.BACKBONE.NAME + ".pth"
+        model_ckp = train_path + cfg.MODEL.BACKBONE_NAME + ".pth"
         model_ckp = torch.load(model_ckp, map_location="cpu")
 
         # Loading class to idx
@@ -256,7 +256,7 @@ def load_ckp(ckp_cfg, mode):
         train_path = get_path('train')
 
         # Loading model checkpoint
-        model_ckp = train_path + cfg.MODEL.BACKBONE.NAME + ".pth"
+        model_ckp = train_path + cfg.MODEL.BACKBONE_NAME + ".pth"
         model_ckp = torch.load(model_ckp, map_location="cpu")
 
         # Loading class to idx

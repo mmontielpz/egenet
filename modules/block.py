@@ -143,6 +143,7 @@ class REUFunction(torch.autograd.Function):
         """Performs a backpropagation."""
 
         (data, ) = ctx.saved_tensors
+        data = data.double()
         grad = torch.where(data >= 0.0, 1.0, torch.exp(data) * (data + 1))
         return grad_output * grad
 
@@ -170,9 +171,9 @@ class LWTBlock(nn.Module):
             self.ops += [
                     # Pointwise-linear (Downsampling)
                     nn.Conv2d(in_fts, exp_fts, 1, stride, 0, bias=False),
-                    # Efficient Convolution 
+                    # Efficient Convolution
                     EffConv(exp_fts, out_fts),
-                    nn.BatchNorm2d(out_fts), 
+                    nn.BatchNorm2d(out_fts),
                     REU()
                     ]
         else:

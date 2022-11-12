@@ -1,5 +1,5 @@
 
-MAP_GTSRB_CLASSES_NAMES = {
+MAP_GTSRB_CLASS_NAMES = {
     'Speed limit (20km/h)': 0,
     'Speed limit (30km/h)': 1,
     'Speed limit (50km/h)': 2,
@@ -46,7 +46,7 @@ MAP_GTSRB_CLASSES_NAMES = {
 }
 
 
-MAP_GTSRB_CLASSES_ID = {
+MAP_GTSRB_CLASS_IDS = {
     0: 'Speed limit (20km/h)',
     1: 'Speed limit (30km/h)',
     2: 'Speed limit (50km/h)',
@@ -91,3 +91,26 @@ MAP_GTSRB_CLASSES_ID = {
     41: 'End of no passing',
     42: 'End of no passing by vehicles over 3.5 metric tons'
 }
+
+
+def mapper_classes(dataset_name, map_type, id):
+
+    if dataset_name.lower() == 'gtsrb':
+
+        # Map by class id
+        if map_type.lower() == 'id':
+            class_name = MAP_GTSRB_CLASS_IDS[id]
+
+        # Map by class name
+        elif map_type.lower() == 'name':
+            class_name = MAP_GTSRB_CLASS_NAMES[id]
+
+        else:
+            raise ValueError(f"{map_type} doesn't exists")
+
+    elif dataset_name.lower() == 'lisa':
+        pass
+    else:
+        raise ValueError(f"{dataset_name} doesn't exists")
+
+    return class_name

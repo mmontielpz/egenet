@@ -75,7 +75,7 @@ class NCA(nn.Module):
 
         self.cfg = cfg
 
-        self.feature_map = cfg.MODEL.IMAGE_SIZE
+        self.feature_map = cfg.DATASET.IMAGE_SIZE
         self.init_exp_ratio = cfg.MODEL.INIT_EXP_RATIO
         self.exp_ratio = cfg.MODEL.EXP_RATIO
         self.max_fts = cfg.MODEL.MAX_FEATURES
@@ -171,7 +171,7 @@ class NCA(nn.Module):
 
         return x
 
-    
+
 
 # Backbone tests
 # import torch

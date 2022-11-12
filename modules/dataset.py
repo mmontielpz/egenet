@@ -104,6 +104,7 @@ class GTSRBDataset(Dataset):
                 raise ValueError(f"{idx} sample get none value")
 
         # Torch conversion
+        img = torch.as_tensor(img, dtype=torch.float32)
         label = torch.as_tensor(label, dtype=torch.int64)
 
         return img, label
