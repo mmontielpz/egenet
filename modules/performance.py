@@ -32,9 +32,16 @@ class ModelPerformance:
         self.handles = []
         self.tot_flops = 0
         self.tot_mac = 0
-        self.tot_emps = 0
         self.tot_model_mem = 0
         self.model_mem = 0
+        self.tot_train_params = 0
+        self.tot_ntrain_params = 0
+
+    def reset_performance(self):
+        self.tot_flops = 0
+        self.tot_mac = 0
+        self.model_mem = 0
+        self.tot_model_mem = 0
         self.tot_train_params = 0
         self.tot_ntrain_params = 0
 
@@ -58,11 +65,7 @@ class ModelPerformance:
         if not hasattr(module, '__tot_mem__'):
             module.__tot_mem__ = 0
 
-    # Fixme: Missing some operations like FLGC2D
-   # Check!!!
     def register_hooks(self, module):
-
-        # print(type(module))
 
         if type(module) in self.hooks:
 
@@ -98,10 +101,10 @@ class ModelPerformance:
         return float(Decimal(self.tot_train_params + self.tot_ntrain_params) / Decimal(1e6))
 
     def get_tot_mem(self):
-        return float(Decimal(self.tot_model_mem) / Decimal(1e6))
+        return self.tot_model_mem
 
     def get_model_mem(self):
-        return float(Decimal(self.model_mem) / Decimal(1e6))
+        return self.model_mem
 
     def run_warmups(self, num_warmups, model, data):
         with torch.no_grad():
@@ -216,6 +219,9 @@ class ModelPerformance:
         # Remove model hooks
         self.remove_hooks()
 
+        # Get params
+        model.apply(self.get_params)
+
         # Get flops
         model.apply(self.get_flops)
 
@@ -235,6 +241,9 @@ class ModelPerformance:
         model_infer_time = self.get_model_infer_time(model, input_data)
         print("[INFO] Measuring inference time ends...")
 
+        # Get total model params
+        model_params = self.get_tot_params()
+
         # Get total flops
         model_flops = self.get_tot_flops()
 
@@ -253,6 +262,7 @@ class ModelPerformance:
 
         # Get model performance metrics (FLOPs, MACs, memory footprint)
         print("[INFO] Model Input shape:", input_data.size())
+        print(f'[INFO] Model Params (M): {model_params}')
         print(f'[INFO] Model FLOPs (M): {model_flops}')
         print(f'[INFO] Model MAC (M): {model_mac}')
         print(f'[INFO] Model Memory Footprint (MB): {model_memf}')

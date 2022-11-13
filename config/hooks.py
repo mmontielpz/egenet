@@ -44,23 +44,9 @@ def get_element_mem(tensor: torch.Tensor):
     return memory_size
 
 
-def compute_emps(tot_mem, tot_params, mac):
-
-    if tot_mem == 0:
-        emps = 0
-    else:
-        if tot_params == 0:
-            tot_params = 1
-
-        # Estimate efficient memory parameter
-        emps = (tot_params * mac) / (tot_mem)
-
-    return emps
-
-
-def mem_estimator(module: nn.Module,
-                  input_tensor: torch.Tensor,
-                  output_tensor: torch.Tensor):
+def mem_size_estimator(module: nn.Module,
+                       input_tensor: torch.Tensor,
+                       output_tensor: torch.Tensor):
 
     # Get module params elements
     params = get_elements(module, 'params')
@@ -82,9 +68,15 @@ def mem_estimator(module: nn.Module,
     input_mem = get_element_mem(input_tensor[0])
     output_mem = get_element_mem(output_tensor)
 
+    # Convert bytes to MegaBytes
+    params_mem = params_mem / (1024**2)
+    buffers_mem = buffers_mem / (1024**2)
+    input_mem = input_mem / (1024**2)
+    output_mem = output_mem / (1024**2)
+
     # Calculate model memory
     model_mem = params_mem + buffers_mem
-    tot_mem = model_mem + input_mem + output_mem
+    tot_mem = input_mem - output_mem + model_mem
 
     return model_mem, tot_mem
 
@@ -346,8 +338,8 @@ def forward_act_hook(module, input, output):
     # Calculate flops
     flops = flops_counter('act', module, input, output)
 
-    # Estimate memory needed
-    model_mem, tot_mem = mem_estimator(module, input, output)
+    # Memory Size Estimator
+    model_mem, tot_mem = mem_size_estimator(module, input, output)
 
     # Calculate mac (memory access cost)
     mac = mac_counter('act', module, input, output)
@@ -369,8 +361,8 @@ def forward_linear_hook(module, input, output):
     # Calculate flops
     flops = flops_counter('linear', module, input, output)
 
-    # Estimate memory needed
-    model_mem, tot_mem = mem_estimator(module, input, output)
+    # Memory Size Estimator
+    model_mem, tot_mem = mem_size_estimator(module, input, output)
 
     # Calculate mac (memory access cost)
     mac = mac_counter('linear', module, input, output)
@@ -392,8 +384,8 @@ def forward_bn_hook(module, input, output):
     # Calculate flops
     flops = flops_counter('bn', module, input, output)
 
-    # Estimate memory needed
-    model_mem, tot_mem = mem_estimator(module, input, output)
+    # Memory Size Estimator
+    model_mem, tot_mem = mem_size_estimator(module, input, output)
 
     # Calculate mac (memory access cost)
     mac = mac_counter('bn', module, input, output)
@@ -415,8 +407,8 @@ def forward_pool_hook(module, input, output):
     # Calculate flops
     flops = flops_counter('pool', module, input, output)
 
-    # Estimate memory needed
-    model_mem, tot_mem = mem_estimator(module, input, output)
+    # Memory Size Estimator
+    model_mem, tot_mem = mem_size_estimator(module, input, output)
 
     # Calculate mac (memory access cost)
     mac = mac_counter('pool', module, input, output)
@@ -442,7 +434,7 @@ def forward_conv_hook(module, input, output):
     mac = mac_counter('conv', module, input, output)
 
     # Estimate memory needed
-    model_mem, tot_mem = mem_estimator(module, input, output)
+    model_mem, tot_mem = mem_size_estimator(module, input, output)
 
     # Add to module
     module.__train_params__ += train_params
