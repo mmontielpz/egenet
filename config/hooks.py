@@ -76,7 +76,7 @@ def mem_size_estimator(module: nn.Module,
 
     # Calculate model memory
     model_mem = params_mem + buffers_mem
-    tot_mem = input_mem - output_mem + model_mem
+    tot_mem = (input_mem - output_mem) + model_mem
 
     return model_mem, tot_mem
 
