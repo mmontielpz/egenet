@@ -142,12 +142,12 @@ class NCA(nn.Module):
 
         # Creating list of operations for classifier
         clf += [
-                nn.AdaptiveAvgPool2d(self.clf_last_fmap),
+                # nn.AdaptiveAvgPool2d(self.clf_last_fmap),
+                nn.AvgPool2d(kernel_size=(3, 3)),
                 nn.Linear(in_features=self.in_fts, out_features=self.num_cls)
         ]
 
         return clf
-
 
     def classification(self, x):
 
@@ -158,6 +158,8 @@ class NCA(nn.Module):
 
             else:
                 x = layer(x)
+
+            # print(x.size())
 
         return x
 

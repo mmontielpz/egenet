@@ -139,7 +139,7 @@ def mac_linear(module, input, output):
     w, h = feature_size
 
     # Calculate mac
-    mac = int(round((h * w) * (c1 + c2) + (c1 * c2)))
+    mac = float((h * w) * (c1 + c2) + (c1 * c2))
 
     return mac
 
@@ -161,7 +161,7 @@ def mac_act(module, input, output):
     w, h = feature_size
 
     # Calculate mac
-    mac = int(round((h * w) * (c1 + c2) + (c1 * c2)))
+    mac = float((h * w) * (c1 + c2) + (c1 * c2))
 
     return mac
 
@@ -183,7 +183,7 @@ def mac_bn(module, input, output):
         lr_fts = 1
 
     # Calculate mac
-    mac = int(round((h * w) * (c1 + c2) + (c1 * c2)))*lr_fts
+    mac = float((h * w) * (c1 + c2) + (c1 * c2))*lr_fts
 
     return mac
 
@@ -200,7 +200,7 @@ def mac_pool(module, input, output):
     w, h = feature_size
 
     # Calculate mac
-    mac = int(round((h * w) * (c1 + c2) + (c1 * c2)))
+    mac = float((h * w) * (c1 + c2) + (c1 * c2))
 
     return mac
 
@@ -223,7 +223,7 @@ def mac_conv(module, input, output):
     B = (h * w * c1 * c2) / g
 
     # Calculate mac
-    mac = int(round((h * w * c1) + ((B * g) / c1) + (B / (h * w))))
+    mac = float((h * w * c1) + ((B * g) / c1) + (B / (h * w)))
 
     return mac
 
