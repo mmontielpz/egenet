@@ -3,7 +3,7 @@ import pathmagic
 import math
 import torch
 import torch.nn as nn
-import numpy as np
+# import numpy as np
 
 from modules.block import REU
 
@@ -96,7 +96,7 @@ def get_param_count(module: nn.Module, name: str, param: torch.Tensor):
         without_suffix = name[:-5]
         pruned_weights = rgetattr(module, f"{without_suffix}_mask")
         if pruned_weights is not None:
-            parameter_count = int(torch.sum(pruned_weights))
+            parameter_count = torch.sum(pruned_weights)
             return parameter_count, without_suffix
 
     return param.nelement(), name
@@ -139,7 +139,7 @@ def mac_linear(module, input, output):
     w, h = feature_size
 
     # Calculate mac
-    mac = float((h * w) * (c1 + c2) + (c1 * c2))
+    mac = (h * w) * (c1 + c2) + (c1 * c2)
 
     return mac
 
@@ -161,7 +161,7 @@ def mac_act(module, input, output):
     w, h = feature_size
 
     # Calculate mac
-    mac = float((h * w) * (c1 + c2) + (c1 * c2))
+    mac = (h * w) * (c1 + c2) + (c1 * c2)
 
     return mac
 
@@ -183,7 +183,7 @@ def mac_bn(module, input, output):
         lr_fts = 1
 
     # Calculate mac
-    mac = float((h * w) * (c1 + c2) + (c1 * c2))*lr_fts
+    mac = (h * w) * (c1 + c2) + (c1 * c2)*lr_fts
 
     return mac
 
@@ -200,7 +200,7 @@ def mac_pool(module, input, output):
     w, h = feature_size
 
     # Calculate mac
-    mac = float((h * w) * (c1 + c2) + (c1 * c2))
+    mac = (h * w) * (c1 + c2) + (c1 * c2)
 
     return mac
 
@@ -223,7 +223,7 @@ def mac_conv(module, input, output):
     B = (h * w * c1 * c2) / g
 
     # Calculate mac
-    mac = float((h * w * c1) + ((B * g) / c1) + (B / (h * w)))
+    mac = (h * w * c1) + ((B * g) / c1) + (B / (h * w))
 
     return mac
 
@@ -251,30 +251,35 @@ def mac_counter(op, module, input, output):
 
 def flops_act(output):
     active_elements_count = output.numel()
-    return int(active_elements_count)
+    return active_elements_count
 
 
 def flops_linear(module, input, output):
     input = input[0]
+    input = torch.tensor(input.shape)
     output_last_dim = output.shape[-1]
     bias_flops = output_last_dim if module.bias is not None else 0
-    return int(np.prod(input.shape) * output_last_dim + bias_flops)
+    # return np.prod(input.shape) * output_last_dim + bias_flops
+    return torch.prod(input) * output_last_dim + bias_flops
 
 
 def flops_bn(module, input, output):
     input = input[0]
+    input = torch.tensor(input.shape)
 
-    batch_flops = np.prod(input.shape)
+    batch_flops = torch.prod(input)
 
     if module.affine:
         batch_flops *= 2
 
-    return int(batch_flops)
+    return batch_flops
 
 
 def flops_pool(module, input, output):
     input = input[0]
-    return int(np.prod(input.shape))
+    input = torch.tensor(input.shape)
+
+    return torch.prod(input)
 
 
 def flops_conv(module, input, output):
@@ -283,18 +288,20 @@ def flops_conv(module, input, output):
     input = input[0]
 
     batch_size = input.shape[0]
-    output_dims = list(output.shape[2:])
+    output_dims = torch.tensor(output.shape[2:])
 
-    kernel_dims = list(module.kernel_size)
+    kernel_dims = torch.tensor(module.kernel_size)
     in_channels = module.in_channels
     out_channels = module.out_channels
     groups = module.groups
 
     filters_per_channel = out_channels // groups
-    conv_per_position_flops = int(np.prod(kernel_dims)) * \
+    # conv_per_position_flops = np.prod(kernel_dims) * \
+    conv_per_position_flops = torch.prod(kernel_dims) * \
         in_channels * filters_per_channel
 
-    active_elements_count = batch_size * int(np.prod(output_dims))
+    # active_elements_count = batch_size * np.prod(output_dims)
+    active_elements_count = batch_size * torch.prod(output_dims)
 
     overall_conv_flops = conv_per_position_flops * active_elements_count
 
@@ -306,7 +313,7 @@ def flops_conv(module, input, output):
 
     overall_flops = overall_conv_flops + bias_flops
 
-    return int(overall_flops)
+    return overall_flops
 
 
 def flops_counter(op, module, input, output):

@@ -42,12 +42,12 @@ class Metrics():
         return classification
 
     def compute_class_rec(self, class_idx):
+        if self.tp[class_idx] == 0 and self.fn[class_idx] == 0:
+            return 0.0
+
         recall = self.tp[class_idx] / (self.tp[class_idx] + self.fn[class_idx])
 
-        if self.tp[class_idx] == 0 and self.fn[class_idx] == 0:
-            recall = 0.0
-
-        elif math.isnan(recall):
+        if math.isnan(recall):
             recall = 0.0
 
         return recall

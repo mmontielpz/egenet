@@ -1,4 +1,3 @@
-
 MAP_GTSRB_CLASS_NAMES = {
     'Speed limit (20km/h)': 0,
     'Speed limit (30km/h)': 1,
@@ -93,6 +92,83 @@ MAP_GTSRB_CLASS_IDS = {
 }
 
 
+MAP_LISA_CLASS_NAMES = {
+    'addedLane': 0,
+    'dip': 1,
+    'doNotPass': 2,
+    'intersection': 3,
+    'keepRight': 4,
+    'laneEnds': 5,
+    'merge': 6,
+    'noLeftTurn': 7,
+    'noRightTurn': 8,
+    'pedestrianCrossing': 9,
+    'rampSpeedAdvisory20': 10,
+    'rampSpeedAdvisory45': 11,
+    'rampSpeedAdvisory50': 12,
+    'rampSpeedAdvisoryUrdbl': 13,
+    'rightLaneMustTurn': 14,
+    'school': 15,
+    'schoolSpeedLimit25': 16,
+    'signalAhead': 17,
+    'slow': 18,
+    'speedLimit25': 19,
+    'speedLimit35': 20,
+    'speedLimit40': 21,
+    'speedLimit45': 22,
+    'speedLimit50': 23,
+    'speedLimit55': 24,
+    'speedLimit65': 25,
+    'speedLimitUrdbl': 26,
+    'stop': 27,
+    'stopAhead': 28,
+    'truckSpeedLimit55': 29,
+    'turnLeft': 30,
+    'turnRight': 31,
+    'yield': 32,
+    'yieldAhead': 33,
+    'zoneAhead45': 34
+}
+
+MAP_LISA_CLASS_IDS = {
+    0: 'addedLane',
+    1: 'dip',
+    2: 'doNotPass',
+    3: 'intersection',
+    4: 'keepRight',
+    5: 'laneEnds',
+    6: 'merge',
+    7: 'noLeftTurn',
+    8: 'noRightTurn',
+    9: 'pedestrianCrossing',
+    10: 'rampSpeedAdvisory20',
+    11: 'rampSpeedAdvisory45',
+    12: 'rampSpeedAdvisory50',
+    13: 'rampSpeedAdvisoryUrdbl',
+    14: 'rightLaneMustTurn',
+    15: 'school',
+    16: 'schoolSpeedLimit25',
+    17: 'signalAhead',
+    18: 'slow',
+    19: 'speedLimit25',
+    20: 'speedLimit35',
+    21: 'speedLimit40',
+    22: 'speedLimit45',
+    23: 'speedLimit50',
+    24: 'speedLimit55',
+    25: 'speedLimit65',
+    26: 'speedLimitUrdbl',
+    27: 'stop',
+    28: 'stopAhead',
+    29: 'truckSpeedLimit55',
+    30: 'turnLeft',
+    31: 'turnRight',
+    32: 'yield',
+    33: 'yieldAhead',
+    34: 'zoneAhead45'
+}
+
+
 def mapper_classes(dataset_name, map_type, id):
 
     if dataset_name.lower() == 'gtsrb':
@@ -108,8 +184,18 @@ def mapper_classes(dataset_name, map_type, id):
         else:
             raise ValueError(f"{map_type} doesn't exists")
 
-    elif dataset_name.lower() == 'lisa':
-        pass
+    elif dataset_name.lower() == 'lisac' or dataset_name.lower() == 'lisad':
+
+        # Map by class id
+        if map_type.lower() == 'id':
+            class_name = MAP_LISA_CLASS_IDS[id]
+
+        # Map by class name
+        elif map_type.lower() == 'name':
+            class_name = MAP_LISA_CLASS_NAMES[id]
+
+        else:
+            raise ValueError(f"{map_type} doesn't exists")
     else:
         raise ValueError(f"{dataset_name} doesn't exists")
 

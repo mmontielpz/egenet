@@ -92,7 +92,7 @@ class NCA(nn.Module):
         self.bottleneck = False
 
         if cfg.MODEL.BACKBONE_MODE:
-            self.num_cls = cfg.MODEL.NUM_CLASSES
+            self.num_cls = cfg.DATASET.NUM_CLASSES
             self.fe = self.create_feature_extractor()
             self.clf = self.create_classifier()
             self.model = self.fe + self.clf

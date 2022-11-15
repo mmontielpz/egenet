@@ -1,5 +1,7 @@
 import pathmagic
 
+from config import map_class
+
 import math
 import torch
 import random
@@ -9,21 +11,15 @@ import torch.optim as optim
 import numpy as np
 import pandas as pd
 import albumentations as A
-from albumentations.pytorch import ToTensorV2
 
 from tqdm import tqdm
 from torch.utils.data import DataLoader
+from albumentations.pytorch import ToTensorV2
 
-# import torchvision.datasets as datasets
-
-
-from modules.dataset import GTSRBDataset
+from modules.dataset import TSCDataset
 from modules.metrics import Metrics
 
-
-from modules.utils import (
-    get_path, map_classes
-)
+from modules.utils import get_path
 
 from modules.aug import (
     add_shadow, add_darken, add_brighten,
@@ -43,18 +39,6 @@ class Transforms:
 
     def __call__(self, image, *args, **kwags):
         return self.transforms(image=np.array(image))['image']
-
-
-def get_num_classes(dataset_name):
-
-    if dataset_name.lower() == 'gtsrb':
-        num_classes = 43
-    elif dataset_name.lower() == 'lisa':
-        num_classes = 18
-    else:
-        raise ValueError(f"{dataset_name} doesn't exists")
-
-    return num_classes
 
 
 def get_sample(data, idx, show=True):
@@ -90,7 +74,7 @@ def get_random_samples(dataset_name, data, n_samples):
         plotted_classes.append(y)
 
         # Map class label
-        y = map_classes(dataset_name, "id", y)
+        y = map_class(dataset_name, "id", y)
 
         # Create new sample
         sample = (x, y)
@@ -104,7 +88,7 @@ def get_random_samples(dataset_name, data, n_samples):
 def get_specific_sample(dataset_name, class_name, data):
 
     # Map class by name
-    class_id = map_classes(dataset_name, "name", class_name)
+    class_id = map_class(dataset_name, "name", class_name)
 
     # Search sample
     idx = 0
@@ -132,44 +116,51 @@ def inv_norm(tensor):
     return tensor
 
 
+def crop_img(img, x1, x2, y1, y2):
+    return img[y1:y2, x1:x2]
+
+
 def load_dataset(cfg):
 
     # Getting data workspace
     data_path = get_path('data')
 
     if cfg.DATASET.NAME.lower() == 'gtsrb':
-
         data_path += "gtsrb/"
 
-        # Read GT Train, Valid, Test
-        csv_train = data_path + "gt_train.csv"
-        csv_valid = data_path + "gt_valid.csv"
-        csv_test = data_path + "gt_test.csv"
+    elif cfg.DATASET.NAME.lower() == 'lisac':
+        data_path += "lisaC/"
 
-        df_train = pd.read_csv(csv_train, sep=";", engine="python")
-        df_valid = pd.read_csv(csv_valid, sep=";", engine="python")
-        df_test = pd.read_csv(csv_test, sep=";", engine="python")
-
-        # Create Data transformation
-        transform = Transforms(img_size=cfg.DATASET.IMAGE_SIZE)
-
-        # Create Dataset
-        train_dataset = GTSRBDataset(df_train, data_path, transform)
-        # Create Dataset
-        valid_dataset = GTSRBDataset(df_valid, data_path, transform)
-
-        # Create Dataset
-        test_dataset = GTSRBDataset(df_test, data_path, transform)
-
-        dataset = {}
-        dataset["train"] = train_dataset
-        dataset["valid"] = valid_dataset
-        dataset["test"] = test_dataset
-
-    elif cfg.DATASET.NAME.lower() == 'lisa':
-        pass
     else:
         raise ValueError(f"The dataset {cfg.DATASET.NAME} doesn't exists")
+
+    # Read GT Train, Valid, Test
+    csv_train = data_path + "gt_train.csv"
+    csv_valid = data_path + "gt_valid.csv"
+    csv_test = data_path + "gt_test.csv"
+
+    df_train = pd.read_csv(csv_train, sep=";", engine="python")
+    df_valid = pd.read_csv(csv_valid, sep=";", engine="python")
+    df_test = pd.read_csv(csv_test, sep=";", engine="python")
+
+    # Create Data transformation
+    transform = Transforms(img_size=cfg.DATASET.IMAGE_SIZE)
+
+    # Create Dataset
+    train_dataset = TSCDataset(cfg.DATASET.NAME.lower(),
+                               df_train, data_path, transform)
+    # Create Dataset
+    valid_dataset = TSCDataset(cfg.DATASET.NAME.lower(),
+                               df_valid, data_path, transform)
+
+    # Create Dataset
+    test_dataset = TSCDataset(cfg.DATASET.NAME.lower(),
+                              df_test, data_path, transform)
+
+    dataset = {}
+    dataset["train"] = train_dataset
+    dataset["valid"] = valid_dataset
+    dataset["test"] = test_dataset
 
     return dataset
 

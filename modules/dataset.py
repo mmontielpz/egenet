@@ -6,18 +6,21 @@ import numpy as np
 from PIL import Image
 from torch.utils.data import Dataset
 
-from modules.utils import map_classes
+
+from config import map_class
 
 assert pathmagic
 
 
-class GTSRBDataset(Dataset):
+class TSCDataset(Dataset):
     def __init__(
         self,
+        dataset_name,
         annotations,
         root_path,
         transform
     ):
+        self.dataset_name = dataset_name
         self.annotations = annotations
         self.root_path = root_path
         self.transform = transform
@@ -38,7 +41,7 @@ class GTSRBDataset(Dataset):
         elif idx_type.lower() == "name":
 
             # Map class name to class id
-            class_id = map_classes("gtsrb", "name", idx)
+            class_id = map_class(self.dataset_name, "name", idx)
 
             # Get all class samples by class id
             class_samples = self.annotations.loc[self.annotations["label"] == class_id]

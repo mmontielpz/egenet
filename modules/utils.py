@@ -1,13 +1,12 @@
 import pathmagic
 
 import os
+import shutil
 import pathlib
 import pickle
 import pandas as pd
 
 from sklearn.model_selection import train_test_split
-
-from config import map_gtsrb_class_by_id, map_gtsrb_class_by_name
 
 assert pathmagic
 
@@ -18,6 +17,24 @@ def make_directory(path):
         return True
     except Exception:
         return False
+
+
+def copy_data(source_data, destination_data):
+    try:
+        shutil.copy(source_data, destination_data)
+        print(f"File {destination_data} copied successfully.")
+
+    # If source and destination are same
+    except shutil.SameFileError:
+        print("Source and destination represents the same file.")
+
+    # If there is any permission issue
+    except PermissionError:
+        print("Permission denied.")
+
+    # For other errors
+    except:
+        print("Error occurred while copying file.")
 
 
 def pkl(file, objects, mode=False):
@@ -51,37 +68,13 @@ def get_path(path_name):
     return workspace_path
 
 
-def map_classes(dataset_name, map_type, id):
-
-    if dataset_name.lower() == 'gtsrb':
-
-        # Map by class id
-        if map_type.lower() == 'id':
-            class_name = map_gtsrb_class_by_id[id]
-
-        # Map by class name
-        elif map_type.lower() == 'name':
-            class_name = map_gtsrb_class_by_name[id]
-
-        else:
-            raise ValueError(f"{map_type} doesn't exists")
-
-    elif dataset_name.lower() == 'lisa':
-        pass
-    else:
-        raise ValueError(f"{dataset_name} doesn't exists")
-
-    return class_name
-
-
 def get_num_classes(dataset_name):
 
     if dataset_name.lower() == 'gtsrb':
-
         num_classes = 43
 
-    elif dataset_name.lower() == 'lisa':
-        pass
+    elif dataset_name.lower() == 'lisac' or dataset_name.lower() == 'lisad':
+        num_classes = 35
     else:
         raise ValueError(f"{dataset_name} doesn't exists")
 
@@ -90,26 +83,23 @@ def get_num_classes(dataset_name):
 
 def count_samples(dataset_name, data_frame):
 
-    if dataset_name.lower() == 'gtsrb':
-        column_label = 'label'
-    elif dataset_name.lower() == 'lisa':
-        column_label = 'meh'
-    else:
+    if not dataset_name.lower() == 'gtsrb' and not dataset_name.lower() == 'lisac' \
+            and not dataset_name.lower() == 'lisad':
         raise ValueError(f"{dataset_name} doesn't found")
 
     # Get samples by class id
-    min_class_id = data_frame[column_label].min()
-    max_class_id = data_frame[column_label].max()
+    min_class_id = data_frame["label"].min()
+    max_class_id = data_frame["label"].max()
 
     classes = {}
     # Count samples by class
     for class_id in range(min_class_id, max_class_id+1):
 
         # Get samples by class
-        class_samples = data_frame.loc[data_frame[column_label] == class_id]
+        class_samples = data_frame.loc[data_frame["label"] == class_id]
 
         # Append class samples
-        class_samples = class_samples[column_label].tolist()
+        class_samples = class_samples["label"].tolist()
 
         # Get the numb of samples
         classes[class_id] = len(class_samples)
@@ -131,6 +121,10 @@ def get_major_minor_classes(class_samples, num_samples):
 
 def split_data(dataset_name, df, test_size):
 
+    if not dataset_name.lower() == 'gtsrb' and not dataset_name.lower() == 'lisac' \
+            and not dataset_name.lower() == 'lisad':
+        raise ValueError(f"{dataset_name.lower()} doesn't found")
+
     # Get class list based from specific dataset
     num_classes = get_num_classes(dataset_name)
 
@@ -146,13 +140,21 @@ def split_data(dataset_name, df, test_size):
         # Extract specific class
         df_class = df.loc[df['label'] == sign_class]
 
-        # Splitting data
-        train_split, test_split = train_test_split(df_class,
-                                                   test_size=test_size,
-                                                   shuffle=True)
-        # Adding to splits list
-        train_list.append(train_split)
-        test_list.append(test_split)
+        # Getting the number of samples
+        class_samples = len(df_class.index)
+
+        if class_samples > 1:
+
+            # Splitting data
+            train_split, test_split = train_test_split(df_class,
+                                                       test_size=test_size,
+                                                       shuffle=True)
+            # Adding to splits list
+            train_list.append(train_split)
+            test_list.append(test_split)
+
+        else:
+            train_list.append(df_class)
 
     # Merge train and test sets
     train_set = pd.concat(train_list)

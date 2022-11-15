@@ -1,7 +1,8 @@
 import pathmagic
 
+from config import map_class
+
 import math
-import torch
 import numpy as np
 
 import scipy.stats as stats
@@ -10,7 +11,6 @@ import seaborn as sns
 import matplotlib.pyplot as plt
 
 from modules.mltools import compute_class_roc
-from modules.utils import map_classes
 
 assert pathmagic
 
@@ -137,7 +137,7 @@ def plot_class_dist(dataset_name, class_samples, bar_w=0.75, ax=None):
     num_samples = list(class_samples.values())
 
     # Convert class ids to class names
-    class_names = [map_classes(dataset_name, "id", class_id) for class_id in class_ids]
+    class_names = [map_class(dataset_name, "id", class_id) for class_id in class_ids]
 
     ax.bar(class_ids, num_samples, align='center', width=bar_w)
 
@@ -173,7 +173,7 @@ def plot_minor_major_classes(dataset_name, samples, bar_w=0.75, ax=None):
     class_major_ids = list(major_samples.keys())
 
     # Convert class ids to class names
-    class_major_names = [map_classes(dataset_name, "id", class_id) for class_id in class_major_ids]
+    class_major_names = [map_class(dataset_name, "id", class_id) for class_id in class_major_ids]
 
     # Getting major samples
     class_major_samples = list(major_samples.values())
@@ -182,7 +182,7 @@ def plot_minor_major_classes(dataset_name, samples, bar_w=0.75, ax=None):
     class_minor_ids = list(minor_samples.keys())
 
     # Convert class ids to class names
-    class_minor_names = [map_classes(dataset_name, "id", class_id) for class_id in class_minor_ids]
+    class_minor_names = [map_class(dataset_name, "id", class_id) for class_id in class_minor_ids]
 
     # Getting minor samples
     class_minor_samples = list(minor_samples.values())
