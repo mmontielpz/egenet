@@ -21,7 +21,7 @@ class RetDet(nn.Module):
         # Return backbone feature maps
         fts = self.backbone(x)
 
-        if self.cfg.MODEL.DETECTOR.MODE:
+        if self.cfg.MODEL.BACKBONE_MODE:
             # Return classification (backbone mode)
             return fts
 
@@ -51,3 +51,34 @@ class RetDet(nn.Module):
 #         x = nn.AdaptiveAvgPool2d((1,1))(x)
 #         x = x.view(x.shape[0], -1)
 #         return self.classifier(x), self.bb(x)
+
+
+
+### Test Model ###
+
+import torch
+from config import cfg
+
+# Set detector mode
+cfg.MODEL.DETECTOR_MODE = True
+
+# Build model
+model = RetDet(cfg)
+
+# Send model to device
+model = model.to("cuda")
+
+# Creating dummy data
+dummy_x = torch.rand(size=(16, 3, cfg.DATASET.IMAGE_SIZE, cfg.DATASET.IMAGE_SIZE))
+
+# Send data to device
+dummy_x = dummy_x.to("cuda")
+
+# Set model in inference mode
+model.eval()
+
+# Inference
+output = model(dummy_x)
+
+print(output)
+print(output.shape)

@@ -8,65 +8,84 @@ from modules.heads import DetectorHead
 assert pathmagic
 
 
+def build_detector(cfg):
+    if cfg.MODEL.DETECTOR_NAME.lower() == 'reg':
+        model = RegDet(cfg)
+    else:
+        raise ValueError(f"{cfg.MODEL.DETECTOR_NAME.lower()} doesn't exists")
+
+    return model
+
+
 class RegDet(nn.Module):
     def __init__(self, cfg):
         super().__init__()
 
-        self.cfg = cfg.DATASET.NUM_CLASSES
-        self.feature_maps = cfg.MODEL.FEATURE_MAPS
+        self.num_classes = cfg.DATASET.NUM_CLASSES
+        self.arch_blocks = cfg.MODEL.BACKBONE_ARCH[-3:]
+        self.last_fmapout = cfg.MODEL.FE_FMAPOUT
         self.heads = self.create_heads()
 
     def create_heads(self):
         heads = nn.ModuleList()
 
         # For each feature map create a detector head
-        for feature_map in self.feature_maps:
+        for block in self.arch_blocks:
 
-            # Get its in ch and out ch
+            # Getting block components
+            fmap = block[0]
+            min_fts = block[1]
+            out_ch = block[-1]
 
             # Adding a detector head
             heads += [
-                DetectorHead(in_ch, out_ch)
+                DetectorHead(fmap, self.last_fmapout,
+                             self.num_classes, out_ch)
             ]
 
         return heads
 
     def forward(self, x):
+        cls_preds = []
+        bbox_preds = []
 
-        for head in self.heads:
+        for x, head in zip(x, self.heads):
 
-            print(head)
+            # Classification and bbox prediction for N feature map
+            cls_pred, bbox_pred = head(x)
 
-            x = head(x)
+            # Saving detection results
+            cls_preds.append(cls_pred)
+            bbox_preds.append(bbox_pred)
 
-        return x
+        return cls_preds, bbox_preds
 
 
 ### Test Detector Head ###
 
-import torch
-from config import cfg
-
-# Set detector mode
-cfg.MODEL.DETECTOR_MODE = True
-
-# Build model
-model = RegDet(cfg)
-
-# Send model to device
-model = model.to("cuda")
-
-# Creating dummy data
-dummy_x = torch.rand(size=(3, cfg.DATASET.IMAGE_SIZE, cfg.DATASET.IMAGE_SIZE))
-
-# Send data to device
-dummy_x = dummy_x.to("cuda")
-
-# Set model in inference mode
-model.eva()
-
-# Inference
-output = model(dummy_x.unsqueeze(0))
-
-print(output)
-print(output.shape)
+# import torch
+# from config import cfg
+#
+# # Set detector mode
+# cfg.MODEL.DETECTOR_MODE = True
+#
+# # Build model
+# model = RegDet(cfg)
+#
+# # Send model to device
+# model = model.to("cuda")
+#
+# # Creating dummy data
+# dummy_x = torch.rand(size=(3, cfg.DATASET.IMAGE_SIZE, cfg.DATASET.IMAGE_SIZE))
+#
+# # Send data to device
+# dummy_x = dummy_x.to("cuda")
+#
+# # Set model in inference mode
+# model.eval()
+#
+# # Inference
+# output = model(dummy_x.unsqueeze(0))
+#
+# print(output)
+# print(output.shape)

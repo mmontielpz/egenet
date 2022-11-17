@@ -70,7 +70,7 @@ def get_arch_cfg(img_size, last_fmap_out, min_fts, max_fts,
         feature_map = feature_map // stride
 
         # Add block to dictionary
-        arch.append([feature_map, exp_ratio, stride, in_ch, out_ch])
+        arch.append([feature_map, min_fts, exp_ratio, stride, in_ch, out_ch])
 
         # Update new in channels/ input features
         in_ch = out_ch
@@ -108,7 +108,8 @@ _C.MODEL.MIN_FEATURES = _C.MODEL.MAX_FEATURES // _C.MODEL.MIN_FEATURES_RATIO
 _C.MODEL.FE_FMAPOUT = 7
 _C.MODEL.CLF_FMAPOUT = 2
 _C.MODEL.BACKBONE_NAME = "nca"
-_C.MODEL.BACKBONE_MODE = True
+_C.MODEL.DETECTOR_NAME = "reg"
+_C.MODEL.BACKBONE_MODE = False
 
 # Get backbone architecture configuration/structure
 arch_cfg = get_arch_cfg(_C.DATASET.IMAGE_SIZE,

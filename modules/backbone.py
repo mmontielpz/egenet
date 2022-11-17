@@ -62,7 +62,7 @@ def build_backbone(cfg):
         )
 
     else:
-        raise ValueError("This backbone doesn't exists")
+        raise ValueError(f"{cfg.MODEL.BACKBONE_NAME.lower()} doesn't exists")
 
     return model
 
@@ -98,7 +98,7 @@ class NCA(nn.Module):
         while feature_map >= self.fe_last_fmap:
 
             # Get first block configuration
-            feature_map, exp_ratio, stride, \
+            feature_map, min_fts, exp_ratio, stride, \
                 self.in_ch, out_ch = self.arch[num_block]
 
             # Adding a block
@@ -117,6 +117,24 @@ class NCA(nn.Module):
             num_block += 1
 
         return fe
+
+    def feature_extraction(self, x):
+        feature_maps = []
+        num_block = 0
+
+        for layer in self.model:
+
+            # Feature Extraction
+            x = layer(x)
+
+            # Only last three feature maps
+            if num_block >= 2:
+                feature_maps.append(x)
+
+            # Count next block
+            num_block += 1
+
+        return feature_maps
 
     def create_classifier(self):
         clf = nn.ModuleList()
