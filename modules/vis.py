@@ -406,3 +406,14 @@ def plot_multiclass_roc_auc(num_classes, data, thresholds, fig_name, debug=True)
     if fig_name:
         plt.savefig(fig_name, format='svg', dpi=300)
     plt.close()
+
+
+def create_corner_rect(bb, color='green'):
+    bb = np.array(bb, dtype=np.float32)
+    return plt.Rectangle((bb[1], bb[0]), bb[3]-bb[1], bb[2]-bb[0], color=color,
+                         fill=False, lw=3)
+
+
+def show_corner_bb(im, bb):
+    plt.imshow(im)
+    plt.gca().add_patch(create_corner_rect(bb))

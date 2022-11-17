@@ -1,0 +1,23 @@
+Focal Loss notes
+
+https://amaarora.github.io/2020/06/29/FocalLoss.html
+
+https://levelup.gitconnected.com/focal-loss-focus-on-whats-hard-aa603197cc04
+
+https://towardsdatascience.com/focal-loss-a-better-alternative-for-cross-entropy-1d073d92d075
+
+https://medium.com/swlh/focal-loss-what-why-and-how-df6735f26616
+
+https://medium.com/visionwizard/understanding-focal-loss-a-quick-read-b914422913e7
+
+https://www.analyticsvidhya.com/blog/2020/08/a-beginners-guide-to-focal-loss-in-object-detection/
+
+https://www.amazon.com/Machine-Learning-PyTorch-Scikit-Learn-scikit-learn-ebook-dp-B09NW48MR1/dp/B09NW48MR1/
+
+https://sebastianraschka.com/blog/2022/losses-learned-part1.html
+
+https://towardsdatascience.com/retinanet-how-focal-loss-fixes-single-shot-detection-cb320e3bb0de
+
+https://github.com/namdvt/Focal-loss-pytorch-implementation/blob/master/function.py
+
+https://gist.github.com/f1recracker/0f564fd48f15a58f4b92b3eb3879149b
