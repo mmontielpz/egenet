@@ -15,9 +15,6 @@ class DetectorHead(nn.Module):
         self.fts = fts
         self.last_fmapout = last_fmapout
 
-        self.flatten_fts = (fts * fmap ** 2)
-        # print(f'flatten fts: {self.flatten_fts}')
-
         self.classifier_head = self.build_classifier()
         self.bbox_head = self.build_bbox_predictor()
 
@@ -29,7 +26,7 @@ class DetectorHead(nn.Module):
         if (self.fmap // 2) > self.last_fmapout:
 
             # Reduce flatten fts to half (pooling size reduction)
-            flatten_fts = self.flatten_fts // 2
+            flatten_fts = (self.fts * (self.fmap // 2) ** 2)
 
             # Create list of operations for classifier
             clf += [
@@ -37,22 +34,20 @@ class DetectorHead(nn.Module):
                 nn.BatchNorm2d(self.fts),
                 nn.LeakyReLU(),
                 nn.AvgPool2d(kernel_size=(2, 2)),
-                nn.Linear(self.flatten_fts, self.num_cls)
+                nn.Linear(flatten_fts, self.num_cls)
             ]
 
         else:
-            flatten_fts = self.flatten_fts
+            # Calculate flatten fts
+            flatten_fts = (self.fts * self.fmap ** 2)
 
             # Create list of operations for classifier
             clf += [
                 EffConv(self.fts, self.fts),
                 nn.BatchNorm2d(self.fts),
                 nn.LeakyReLU(),
-                nn.Linear(self.flatten_fts, self.num_cls)
+                nn.Linear(flatten_fts, self.num_cls)
             ]
-
-
-        print(f'[clf] flatten fts: {self.flatten_fts}')
 
         return clf
 
@@ -63,7 +58,7 @@ class DetectorHead(nn.Module):
         if (self.fmap // 2) > self.last_fmapout:
 
             # Reduce flatten fts to half (pooling size reduction)
-            flatten_fts = self.flatten_fts // 2
+            flatten_fts = (self.fts * (self.fmap // 2) ** 2)
 
             # Create list of operations for bbox predictor
             bbox_pred += [
@@ -75,7 +70,8 @@ class DetectorHead(nn.Module):
             ]
 
         else:
-            flatten_fts = self.flatten_fts
+            # Calculate flatten fts
+            flatten_fts = (self.fts * self.fmap ** 2)
 
             # Create list of operations for bbox predictor
             bbox_pred += [
@@ -85,16 +81,11 @@ class DetectorHead(nn.Module):
                 nn.Linear(flatten_fts, 4)
             ]
 
-        print(f'[clf] flatten fts: {self.flatten_fts}')
-
         return bbox_pred
 
     def bbox_prediction(self, x):
 
         for layer in self.bbox_head:
-
-            print(f'original tensor size: {x.size()}')
-            print(f'layer :{layer}')
 
             if isinstance(layer, nn.Linear):
                 x = layer(x.flatten(1))
@@ -106,9 +97,6 @@ class DetectorHead(nn.Module):
     def classification(self, x):
 
         for layer in self.classifier_head:
-
-            print(f'original tensor size: {x.size()}')
-            print(f'layer: {layer}')
 
             if isinstance(layer, nn.Linear):
                 x = layer(x.flatten(1))

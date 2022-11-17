@@ -80,5 +80,5 @@ model.eval()
 # Inference
 output = model(dummy_x)
 
-print(output)
-print(output.shape)
+print(len(output[0]))
+# print(output.shape)
