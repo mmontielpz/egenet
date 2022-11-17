@@ -2,9 +2,7 @@ import pathmagic
 
 import torch.nn as nn
 
-from modules.block import (
-        build_block, get_block_ops
-)
+from modules.block import build_block
 
 from torchvision import models
 
@@ -75,62 +73,48 @@ class NCA(nn.Module):
 
         self.cfg = cfg
 
-        self.feature_map = cfg.DATASET.IMAGE_SIZE
-        self.init_exp_ratio = cfg.MODEL.INIT_EXP_RATIO
-        self.exp_ratio = cfg.MODEL.EXP_RATIO
-        self.max_fts = cfg.MODEL.MAX_FEATURES
-        self.min_fts = self.max_fts // cfg.MODEL.MIN_FEATURES_RATIO
-        # self.fmap_blocks = cfg.MODEL.FMAPOUT_BLOCKS
-
+        self.arch = cfg.MODEL.BACKBONE_ARCH
+        self.num_cls = cfg.DATASET.NUM_CLASSES
         self.clf_last_fmap = cfg.MODEL.CLF_FMAPOUT
         self.fe_last_fmap = cfg.MODEL.FE_FMAPOUT
 
-        self.in_fts = 3
-        self.red_ratio = 1
-        self.stride = 1
-        self.num_block = 1
-        self.bottleneck = False
-
         if cfg.MODEL.BACKBONE_MODE:
-            self.num_cls = cfg.DATASET.NUM_CLASSES
             self.fe = self.create_feature_extractor()
             self.clf = self.create_classifier()
             self.model = self.fe + self.clf
         else:
             self.model = self.create_feature_extractor()
 
-
     def create_feature_extractor(self):
         fe = nn.ModuleList()
 
-        # First out fts
-        self.out_fts = self.in_fts
+        # First feature map == to original img size
+        feature_map = self.cfg.DATASET.IMAGE_SIZE
+
+        # Block counter
+        num_block = 0
 
         # Building backbone/feature extractor
-        while (self.feature_map // 2) >= self.fe_last_fmap:
+        while feature_map >= self.fe_last_fmap:
 
-            # Getting block operations
-            self.bottleneck, self.stride, self.exp_ratio, self.out_fts = get_block_ops(
-                    self.num_block, self.bottleneck, self.max_fts, self.min_fts, self.out_fts,
-                    self.stride, self.init_exp_ratio, self.exp_ratio, self.red_ratio)
+            # Get first block configuration
+            feature_map, exp_ratio, stride, \
+                self.in_ch, out_ch = self.arch[num_block]
 
             # Adding a block
             fe += [
-                    build_block(self.cfg, self.feature_map, self.in_fts, self.out_fts,
-                        self.stride, self.exp_ratio)
-                    ]
+                build_block(self.cfg, feature_map, self.in_ch,
+                            out_ch, stride, exp_ratio)
+            ]
 
             # Get new feature map size
-            self.feature_map = self.feature_map // self.stride
+            feature_map = feature_map // stride
 
             # Update input features
-            self.in_fts = self.out_fts
+            self.in_ch = out_ch
 
             # Counting num of blocks
-            self.num_block += 1
-
-        # Setting total num of blocks
-        self.tot_block = self.num_block
+            num_block += 1
 
         return fe
 
@@ -138,13 +122,12 @@ class NCA(nn.Module):
         clf = nn.ModuleList()
 
         # Flatten features
-        self.in_fts = self.in_fts * self.clf_last_fmap ** 2
+        self.in_ch = self.in_ch * self.clf_last_fmap ** 2
 
         # Creating list of operations for classifier
         clf += [
-                # nn.AdaptiveAvgPool2d(self.clf_last_fmap),
-                nn.AvgPool2d(kernel_size=(3, 3)),
-                nn.Linear(in_features=self.in_fts, out_features=self.num_cls)
+                nn.AvgPool2d(kernel_size=(5, 5)),
+                nn.Linear(in_features=self.in_ch, out_features=self.num_cls)
         ]
 
         return clf
@@ -163,7 +146,6 @@ class NCA(nn.Module):
 
         return x
 
-
     def forward(self, x):
 
         if self.cfg.MODEL.BACKBONE_MODE:
@@ -174,16 +156,15 @@ class NCA(nn.Module):
         return x
 
 
-
 # Backbone tests
 # import torch
 # from config import cfg
-
-# x = torch.randn(1, 3, 224, 224)
+#
+# x = torch.randn(1, 3, 320, 320)
 # x = x.to("cuda")
-
+#
 # model = build_backbone(cfg)
 # model = model.to("cuda")
-
+#
 # print(model(x))
 # print(model(x).shape)

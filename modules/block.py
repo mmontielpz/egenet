@@ -10,82 +10,33 @@ def build_block(cfg, *args):
         raise ValueError(f"{cfg.MODEL.BLOCK_NAME.lower()} doesn't exists")
 
 
-def get_block_ops(num_block, bottleneck, max_fts, min_fts, fts, stride,
-                  init_exp_ratio, exp_ratio, red_ratio):
-
-    # Check if have a bottleneck (features >= max allowed features)
-    if fts >= max_fts or bottleneck:
-        # Apply reduction of features to reach the minimum number of features set
-        if bottleneck:
-            red_fts = fts
-
-            if red_fts <= min_fts:
-                red_fts = min_fts
-            else:
-                red_fts = red_fts // 2
-
-        else:
-            red_fts = max_fts // 2
-
-        bottleneck = True
-
-    else:
-
-        # Validate first block to half feature map and expand features
-        if fts == 3:
-            stride = 2
-            exp_ratio = init_exp_ratio
-            red_ratio = 1
-
-        else:
-
-            if num_block <= 2:
-                stride = 2
-
-            # Get divisible red ratio
-            if exp_ratio == 1:
-                red_ratio == 1
-
-            else:
-                red_ratio = exp_ratio // 2
-
-        exp_fts = fts * exp_ratio
-        red_fts = exp_fts // red_ratio
-
-        # Validate no superpass max fts
-        if red_fts >= max_fts:
-            red_fts = max_fts
-
-    return bottleneck, stride, exp_ratio, red_fts
-
-
 class EffConv(nn.Module):
     def __init__(self, in_fts, out_fts):
         super().__init__()
 
         self.dd1w1xN = nn.Conv2d(in_fts, 1 * in_fts, groups=in_fts,
                                  kernel_size=(1, 3), stride=(1, 1),
-                                 padding=(0, 0), bias=False, dilation=(1, 1))
+                                 padding=(0, 0), bias=False, dilation=(1, 0))
 
         self.dd1wNx1 = nn.Conv2d(in_fts, 1 * in_fts, groups=in_fts,
                                  kernel_size=(3, 1), stride=(1, 1),
-                                 padding=(0, 0), bias=False, dilation=(1, 1))
+                                 padding=(0, 0), bias=False, dilation=(0, 1))
 
         self.dd2w1xN = nn.Conv2d(in_fts, 1 * in_fts, groups=in_fts,
                                  kernel_size=(1, 5), stride=(1, 1),
-                                 padding=(1, 3), bias=False, dilation=(2, 2))
+                                 padding=(1, 3), bias=False, dilation=(0, 2))
 
         self.dd2wNx1 = nn.Conv2d(in_fts, 1 * in_fts, groups=in_fts,
                                  kernel_size=(5, 1), stride=(1, 1),
-                                 padding=(3, 1), bias=False, dilation=(2, 2))
+                                 padding=(3, 1), bias=False, dilation=(2, 0))
 
         self.dd3wNx1 = nn.Conv2d(in_fts, 1 * in_fts, groups=in_fts,
                                  kernel_size=(1, 7), stride=(1, 1),
-                                 padding=(1, 8), bias=False, dilation=(3, 3))
+                                 padding=(1, 8), bias=False, dilation=(0, 3))
 
         self.dd3w1xN = nn.Conv2d(in_fts, 1 * in_fts, groups=in_fts,
                                  kernel_size=(7, 1), stride=(1, 1),
-                                 padding=(8, 1), bias=False, dilation=(3, 3))
+                                 padding=(8, 1), bias=False, dilation=(3, 0))
 
         self.pw = nn.Conv2d(in_fts, out_fts, 1, 1, 0, bias=False)
 
@@ -142,39 +93,6 @@ class REU(nn.Module):
 
     def forward(self, x):
         return REUFunction.apply(x)
-
-
-# @tensorrt_converter('REU')
-# def convert_functional_reu(ctx):
-#     ctx.method_args = (REU(),) + ctx.method_args
-#     convert_reu(ctx)
-#
-#
-# @tensorrt_converter('REU.forward')
-# def convert_reu(ctx):
-#     input = ctx.method_args[1]
-#     output = ctx.method_return
-#
-#     input_a_trt, input_b_trt = add_missing_trt_tensors(ctx.network, [input, 6])
-#     input_a_trt, input_b_trt = broadcast_trt_tensors(ctx.network, [input_a_trt, input_b_trt], len(output.shape))
-#
-#     layer = ctx.network.add_activation(
-#         input=input_a_trt, type=trt.ActivationType.RELU)
-#     layer = ctx.network.add_elementwise(
-#         layer.get_output(0), input_b_trt, trt.ElementWiseOperation.MIN)
-#
-#     output._trt = layer.get_output(0)
-#
-#
-# @add_module_test(torch.float32, torch.device('cuda'), [(1, 3, 4, 5)])
-# def test_reu_basic():
-#     return REU()
-#
-#
-# @add_module_test(torch.float32, torch.device('cuda'), [(1, 3, 4, 5)])
-# def test_functional_reu_basic():
-#     return REUFunction()
-
 
 
 class LWTBlock(nn.Module):
