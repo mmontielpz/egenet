@@ -1,3 +1,3 @@
-docker run --net=host --gpus all -it --shm-size 8G -v $(pwd):/workspace/nca2022 -w /workspace/nca2022 mmontielpz/dl:v1
+docker run --net=host --gpus all -it --shm-size 8G -v $(pwd):/workspace/nca2022 -w /workspace/nca2022 mmontielpz/dl:v3
 
 jupyter notebook --no-browser --allow-root --ip 0.0.0.0 --port 8888 --config=$(pwd)/jupyter_notebook_config.json
