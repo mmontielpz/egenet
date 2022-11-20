@@ -55,23 +55,27 @@ class FocalLoss(nn.modules.loss._WeightedLoss):
 
 
 # Testing Focal Loss
-# device = ['cuda' if torch.cuda.is_available() else 'cpu'][0]
-#
-# # Num of classes
-# num_classes = 3
-#
-# # weight = torch.FloatTensor([0.25, 0.25, 0.25])
-# weight = torch.FloatTensor([1, 200, 1e-5])
-#
-# probs = torch.tensor([[0.0, 0.2, 0.8],
-#                       [0.0, 0.2, 0.5],
-#                       [0.8, 0.5, 0.1],
-#                       [0.2, 0.5, 0.3]])
-#
-# labels = torch.tensor([2, 2, 0, 1])
-#
-# print(f'len of probs: {len(probs)}')
-# print(f'len of labels: {len(labels)}')
+device = ['cuda' if torch.cuda.is_available() else 'cpu'][0]
+
+# Num of classes
+num_classes = 3
+
+# weight = torch.FloatTensor([0.25, 0.25, 0.25])
+weight = torch.FloatTensor([1, 200, 1e-5])
+
+probs = torch.tensor([[0.0, 0.2, 0.8],
+                      [0.0, 0.2, 0.5],
+                      [0.8, 0.5, 0.1],
+                      [0.2, 0.5, 0.3]])
+
+labels = torch.tensor([2, 2, 0, 1])
+
+print(f'probs size: {probs.size()}')
+print(f'labels size: {labels.size()}')
+
+print(f'len of probs: {len(probs)}')
+print(f'len of labels: {len(labels)}')
+
 #
 # focal_loss = FocalLoss(num_classes=3, gamma=2, device=device)
 # print("Focal Loss: {}\n".format(focal_loss(probs, labels)))

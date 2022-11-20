@@ -109,7 +109,7 @@ _C.MODEL.FE_FMAPOUT = 7
 _C.MODEL.CLF_FMAPOUT = 2
 _C.MODEL.BACKBONE_NAME = "nca"
 _C.MODEL.DETECTOR_NAME = "reg"
-_C.MODEL.BACKBONE_MODE = False
+_C.MODEL.BACKBONE_MODE = True
 
 # Get backbone architecture configuration/structure
 arch_cfg = get_arch_cfg(_C.DATASET.IMAGE_SIZE,

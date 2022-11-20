@@ -6,6 +6,7 @@ import math
 import torch
 import random
 import torch.nn as nn
+import torch.nn.functional as F
 import torch.cuda as cuda
 import torch.optim as optim
 import numpy as np
@@ -16,8 +17,9 @@ from tqdm import tqdm
 from torch.utils.data import DataLoader
 from albumentations.pytorch import ToTensorV2
 
+from modules.loss import FocalLoss
 from modules.dataset import TSCDataset
-from modules.metrics import Metrics
+from modules.metrics import CMetrics
 
 from modules.utils import get_path
 
@@ -265,6 +267,9 @@ def build_loss(cfg):
 
     if cfg.SOLVER.LOSS_FN.lower() == 'cross':
         loss_fn = nn.CrossEntropyLoss()
+    elif cfg.SOLVER.LOSS_FN.lower() == 'focal':
+        loss_fn = FocalLoss(num_classes=cfg.DATASET.NUM_CLASSES,
+                            device=cfg.MODEL.DEVICE)
     else:
         raise ValueError(f"{cfg.SOLVER.LOSS_FN.lower()} don't found")
 
@@ -364,7 +369,7 @@ def one_epoch(params, mode):
     class_recs = []
 
     # Create Metrics object
-    metrics = Metrics(class_names)
+    metrics = CMetrics(class_names)
 
     # Train
     if mode:
@@ -381,17 +386,20 @@ def one_epoch(params, mode):
             x, y = x.to(device), y.to(device)
 
             # Prediction
-            y_pred = model(x)
+            outputs = model(x)
+
+            # Get probabilities
+            probs = model_probs(outputs)
 
             # Compute loss
-            loss = loss_fn(y_pred, y)
+            loss = loss_fn(probs, y)
 
             # Backward
             loss.backward()
             optimizer.step()
 
             # Add batch samples to metrics object
-            metrics.add_samples(y_pred, y)
+            metrics.add_samples(outputs, y)
 
             # Getting batch loss
             batch_loss += loss.item() * x.size(0)
@@ -627,6 +635,14 @@ def testing(params):
     print(f'| Test Loss {loss}| Macro F1-Score {f1score}\n')
 
     return epoch_metrics["metrics"]
+
+
+def model_probs(model_outputs):
+
+    # Get probabilities
+    probs = F.softmax(model_outputs, dim=0)
+
+    return probs
 
 
 def predict(img, model, topk=5):
