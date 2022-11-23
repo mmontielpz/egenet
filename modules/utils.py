@@ -1,11 +1,13 @@
 import pathmagic
 
 import os
+import torch
 import shutil
 import pathlib
 import pickle
 import pandas as pd
 
+from typing import Optional
 from sklearn.model_selection import train_test_split
 
 assert pathmagic
@@ -163,3 +165,51 @@ def split_data(dataset_name, df, test_size):
     print("[+] Splitting data into train and test sets")
 
     return train_set, test_set
+
+
+def torch_one_hot(target: torch.Tensor,
+                  num_classes: Optional[int] = None) -> torch.Tensor:
+    """
+    Compute one hot encoding of input tensor
+    Args:
+        target: tensor to be converted
+        num_classes: number of classes. If :attr:`num_classes` is None,
+            the maximum of target is used
+    Returns:
+        torch.Tensor: one hot encoded tensor
+    """
+    if num_classes is None:
+        num_classes = int(target.max().detach().item() + 1)
+    dtype, device = target.dtype, target.device
+    target_onehot = torch.zeros(*target.shape, num_classes, dtype=dtype, device=device)
+    return target_onehot.scatter_(1, target.unsqueeze_(1), 1.0)
+
+
+def one_hot_batch(target: torch.Tensor,
+                  num_classes: Optional[int] = None,
+                  dtype: Optional[torch.dtype] = None) -> torch.Tensor:
+    """
+    Compute one hot for input tensor (assumed to a be batch and thus saved
+    into first dimension -> input should only have one channel)
+    Args:
+        target: long tensor to be converted
+        num_classes: number of classes.
+            If :attr:`num_classes` is None, the maximum of target is used
+        dtype: optionally changes the dtype of the onehot encoding
+    Returns:
+        torch.Tensor: one hot encoded tensor
+    """
+    if target.dtype != torch.long:
+        raise TypeError(f"Target tensor needs to be of type torch.long, found {target.dtype}")
+
+    if target.ndim in [0, 1]:
+        return torch_one_hot(target, num_classes)
+    else:
+        if num_classes is None:
+            num_classes = int(target.max().detach().item() + 1)
+        _dtype, device, shape = target.dtype, target.device, target.shape
+        if dtype is None:
+            dtype = _dtype
+        target_onehot = torch.zeros(shape[0], num_classes, *shape[2:], dtype=dtype, device=device)
+        return target_onehot.scatter_(1, target, 1.0)
+

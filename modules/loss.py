@@ -2,98 +2,80 @@ import pathmagic
 
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
+
+from modules.utils import one_hot_batch
 
 assert pathmagic
 
 
-class FocalLoss(nn.modules.loss._WeightedLoss):
-    def __init__(self, num_classes=None,
-                 class_weight=0.25, gamma=2, device='cpu'):
+# class FocalLoss(nn.modules.loss._WeightedLoss):
+class FocalLoss(nn.Module):
+    def __init__(self, num_classes=0, alpha=0.25, gamma=2):
         super().__init__()
-
-        # Focusing hyper-parameter gamma
+        self.num_classes = num_classes
+        self.alpha = alpha
         self.gamma = gamma
 
-        # Class weights will act as the alpha parameter
-        if num_classes:
-            self.weight = torch.FloatTensor([class_weight for i in range(num_classes)])
+    def forward(self, pred_logits, target):
+        # Make targets to one-hot encoder
+        target = one_hot_batch(target.unsqueeze(1), num_classes=self.num_classes).float()
+        pred = pred_logits.sigmoid()
+        ce = F.binary_cross_entropy_with_logits(pred_logits, target, reduction='none')
+
+        if self.alpha != 1:
+            alpha = target * self.alpha + (1. - target) * (1. - self.alpha)
         else:
-            self.weight = None
+            alpha = 1
 
-        self.device = device
+        pt = torch.where(target == 1,  pred, 1 - pred)
 
-        self.ce_loss = nn.CrossEntropyLoss()
-
-    def forward(self, input, target):
-        focal_loss = 0.0
-
-        # For each class sample calculate focal loss
-        for i in range(len(input)):
-
-            # -log(pt)
-            cur_ce_loss = self.ce_loss(input[i].view(-1, input[i].size()[-1]),
-                                       target[i].view(-1))
-            # pt
-            pt = torch.exp(-cur_ce_loss)
-
-            if self.weight is not None:
-                # alpha * (1-pt)^gamma * (-log(pt))
-                cur_focal_loss = self.weight[target[i]] * ((1 - pt) ** self.gamma) * cur_ce_loss
-            else:
-                # (1-pt)^gamma * -log(pt)
-                cur_focal_loss = ((1 - pt) ** self.gamma) * cur_ce_loss
-
-            # Accumulate focal los of each class sample
-            focal_loss = focal_loss + cur_focal_loss
-
-        if self.weight is not None:
-            focal_loss = focal_loss / self.weight.sum()
-            return focal_loss.to(self.device)
-
-        focal_loss = focal_loss / torch.tensor(len(target))
-        return focal_loss.to(self.device)
-
-
-# Testing Focal Loss
-device = ['cuda' if torch.cuda.is_available() else 'cpu'][0]
-
-# Num of classes
-num_classes = 3
-
-# weight = torch.FloatTensor([0.25, 0.25, 0.25])
-weight = torch.FloatTensor([1, 200, 1e-5])
-
-probs = torch.tensor([[0.0, 0.2, 0.8],
-                      [0.0, 0.2, 0.5],
-                      [0.8, 0.5, 0.1],
-                      [0.2, 0.5, 0.3]])
-
-labels = torch.tensor([2, 2, 0, 1])
-
-print(f'probs size: {probs.size()}')
-print(f'labels size: {labels.size()}')
-
-print(f'len of probs: {len(probs)}')
-print(f'len of labels: {len(labels)}')
+        return torch.mean((alpha * ((1.0 - pt) ** self.gamma) * ce))
 
 #
-# focal_loss = FocalLoss(num_classes=3, gamma=2, device=device)
-# print("Focal Loss: {}\n".format(focal_loss(probs, labels)))
+# # Testing Focal Loss
+# device = ['cuda' if torch.cuda.is_available() else 'cpu'][0]
 #
+# # Select number of classes
+# num_classes = 10
 #
-# """Focal loss with gamma=0 should be the same as cross-entropy."""
-# print("Focal loss with gamma=0 and no weight should be the same as cross-entropy.")
-# ce_loss = nn.CrossEntropyLoss()
-# print("Cross-Entropy Loss: {}".format(ce_loss(probs, labels)))
+# # Generate random targets
+# targets = torch.where(torch.rand((num_classes)) < 0.8,
+#                       torch.zeros((num_classes)),
+#                       torch.ones((num_classes)))
 #
-# focal_loss = FocalLoss(num_classes=None, gamma=0)
-# print("Focal Loss(gamma=0, no weight): {}\n".format(focal_loss(probs, labels)))
+# # Generate random probs
+# probs = torch.rand(num_classes)
 #
+# print(f'targets size: {targets.size()}')
+# print(f'len of targets: {len(targets)}')
+# print(f'targets: {targets}')
 #
-# """Focal loss with gamma=0 & weight should be the same as weighted cross-entropy."""
-# print("Focal loss with gamma=0 and weight should be the same as cross-entropy.")
-# wce_loss = nn.CrossEntropyLoss(weight=weight)
-# print("Weighted Cross-Entropy Loss: {}".format(wce_loss(probs, labels)))
+# print()
 #
-# focal_loss = FocalLoss(num_classes=3, gamma=0)
-# print("Focal Loss(gamma=0): {}".format(focal_loss(probs, labels)))
+# print(f'probs size: {probs.size()}')
+# print(f'len of probs: {len(probs)}')
+# print(f'probs: {probs}')
+#
+# # ce_loss = nn.CrossEntropyLoss()
+# ce_loss = nn.BCEWithLogitsLoss()
+# print(f'BCE Loss: {ce_loss(probs.unsqueeze(0), targets.unsqueeze(0))}')
+#
+# focal_loss = FocalLoss(alpha=1, gamma=0)
+# print(f'Focal Loss: {focal_loss(probs.unsqueeze(0), targets.unsqueeze(0))}')
+#
+# # Compare Cross-Entropy Loss with Focal Loss
+# print("Focal loss with gamma=0 should be the same as cross-entropy.")
+#
+# # ce_loss = nn.CrossEntropyLoss()
+# ce_loss = nn.BCEWithLogitsLoss()
+# print(f'BCE Loss: {0.75*ce_loss(probs.unsqueeze(0), targets.unsqueeze(0))}')
+#
+# focal_loss = FocalLoss(alpha=0.25, gamma=0)
+# print(f'Focal Loss: {focal_loss(probs.unsqueeze(0), targets.unsqueeze(0))}')
+#
+# ce_loss = nn.BCEWithLogitsLoss()
+# print(f'BCE Loss: {ce_loss(probs.unsqueeze(0), targets.unsqueeze(0))}')
+#
+# focal_loss = FocalLoss(alpha=0.25, gamma=2)
+# print(f'Focal Loss: {focal_loss(probs.unsqueeze(0), targets.unsqueeze(0))}')

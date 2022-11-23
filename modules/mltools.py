@@ -268,8 +268,7 @@ def build_loss(cfg):
     if cfg.SOLVER.LOSS_FN.lower() == 'cross':
         loss_fn = nn.CrossEntropyLoss()
     elif cfg.SOLVER.LOSS_FN.lower() == 'focal':
-        loss_fn = FocalLoss(num_classes=cfg.DATASET.NUM_CLASSES,
-                            device=cfg.MODEL.DEVICE)
+        loss_fn = FocalLoss(num_classes=cfg.DATASET.NUM_CLASSES)
     else:
         raise ValueError(f"{cfg.SOLVER.LOSS_FN.lower()} don't found")
 
