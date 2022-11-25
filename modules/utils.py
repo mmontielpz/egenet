@@ -5,6 +5,8 @@ import torch
 import shutil
 import pathlib
 import pickle
+import random
+import numpy as np
 import pandas as pd
 
 from typing import Optional
@@ -213,3 +215,98 @@ def one_hot_batch(target: torch.Tensor,
         target_onehot = torch.zeros(shape[0], num_classes, *shape[2:], dtype=dtype, device=device)
         return target_onehot.scatter_(1, target, 1.0)
 
+
+def bb_area(left_top_corner, right_bottom_corner):
+    hw = torch.clamp(right_bottom_corner - left_top_corner, min=0.0)
+    return hw[..., 0] * hw[..., 1]
+
+
+def gen_dummy_bbox(img_size, min_area):
+
+    # Getting width and height of image
+    img_c, img_h, img_w = img_size
+
+    x1 = img_w
+    x2 = img_w
+    y1 = 0
+    y2 = 0
+    bbox_w = img_w
+    bbox_h = 0
+    bbox_area = 0
+
+    while (bbox_w > bbox_h) or (bbox_area < min_area):
+
+        # Generate a number > 0 and <= img width
+        x2 = [n for n in np.random.randint(1, img_w, 100) if n > 1 and n <= img_w]
+        y2 = [n for n in np.random.randint(1, img_h, 100) if n > 1 and n <= img_h]
+
+        # Select random choice
+        x2 = random.choice(x2)
+        y2 = random.choice(y2)
+
+        # Generate a number > 0 and <= img width
+        x1 = [n for n in np.random.randint(1, x2, 100) if n > 1 and n < x2]
+        y1 = [n for n in np.random.randint(1, y2, 100) if n > 1 and n < y2]
+
+        # Select random choice
+        x1 = random.choice(x1)
+        y1 = random.choice(y1)
+
+        # Calculate area of bbox
+        bbox_w = x2 - x1
+        bbox_h = y2 - y1
+        bbox_area = round(bbox_w * bbox_h)
+
+        # print(f'box area: {bbox_area}')
+
+    return [x1, y1, x2, y2]
+
+
+def gen_dummy_od_sample(img_size, min_area):
+
+    # Create dummy img
+    dummy_img = torch.zeros(size=img_size).to(torch.uint8)
+
+    # Create dummy gt bbox
+    dummy_bb = gen_dummy_bbox(img_size, min_area)
+
+    return dummy_img, dummy_bb
+
+
+def xy2cxcy(bbs):
+    """
+    Convert bounding boxes from boundary coordinates (x1, y1, x2, y2)
+    to center-size coordinates (cx, cy, w, h).
+
+    :param bbs: bounding boxes in boundary coordinates, a tensor of size
+    (n_bboxes, 4)
+    :return: bounding boxes in center-size coordinates, a tensor of size
+    (n_bboxes, 4)
+    """
+
+    x1, y1, x2, y2 = bbs[:, 0], bbs[:, 1], bbs[:, 2], bbs[:, 3]
+    cx = (x1 + x2) / 2
+    cy = (y1 + y2) / 2
+    w = x2 - x1
+    h = y2 - y1
+    boxes = torch.stack((cx, cy, w, h), axis=-1)
+    return boxes
+
+
+def cxcy2xy(bbs):
+    """
+    Convert bounding boxes from center-size coordinates (cx, cy, w, h)
+    to boundary coordinates (x1, y1, x2, y2).
+
+    :param cxcy: bounding boxes in center-size coordinates, a tensor of size
+    (n_boxes, 4)
+    :return: bounding boxes in boundary coordinates, a tensor of size
+    (n_boxes, 4)
+    """
+    cx, cy, w, h = bbs[:, 0], bbs[:, 1], bbs[:, 2], bbs[:, 3]
+    x1 = cx - 0.5 * w
+    y1 = cy - 0.5 * h
+    x2 = cx + 0.5 * w
+    y2 = cy + 0.5 * h
+    boxes = torch.stack((x1, y1, x2, y2), axis=-1)
+    return boxes

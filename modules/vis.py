@@ -9,8 +9,9 @@ import scipy.stats as stats
 
 import seaborn as sns
 import matplotlib.pyplot as plt
+import matplotlib.patches as mpatches
 
-from modules.mltools import compute_class_roc
+# from modules.mltools import compute_class_roc
 
 assert pathmagic
 
@@ -408,12 +409,41 @@ def plot_multiclass_roc_auc(num_classes, data, thresholds, fig_name, debug=True)
     plt.close()
 
 
-def create_corner_rect(bb, color='green'):
+def create_corner_rect(bb, color):
     bb = np.array(bb, dtype=np.float32)
-    return plt.Rectangle((bb[1], bb[0]), bb[3]-bb[1], bb[2]-bb[0], color=color,
-                         fill=False, lw=3)
+    return plt.Rectangle((bb[1], bb[0]), bb[3]-bb[1], bb[2]-bb[0],
+                         color=color, fill=False, lw=1)
 
 
-def show_corner_bb(im, bb):
-    plt.imshow(im)
-    plt.gca().add_patch(create_corner_rect(bb))
+def create_center_point(bb, color):
+    bb = np.array(bb, dtype=np.float32)
+    xc = int((bb[0] + bb[2]) // 2)
+    yc = int((bb[1] + bb[3]) // 2)
+    return plt.plot(xc, yc, color=color)
+
+
+def show_corner_bb(im, bb, color=None):
+
+    # Create figure and axes
+    fig, ax = plt.subplots(1)
+
+    # Display the image
+    ax.imshow(im)
+
+    # Add the patch to the axes
+    ax.add_patch(create_corner_rect(bb, color))
+
+    # Add the patch to the axes
+    create_center_point(bb, color)
+
+    # Setting plot to axes
+    # ax.plot()
+
+    # Display the figure
+    # plt.show()
+
+
+    # plt.gca().add_patch(create_corner_rect(bb, color),
+    #                    create_center_point(bb, color)
+    #                     )
+    # plt.gca().add_patch(create_center_point(bb, color))

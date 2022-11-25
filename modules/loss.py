@@ -4,12 +4,13 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from modules.utils import one_hot_batch
+from modules.utils import (
+    one_hot_batch, xy2cxcy
+)
 
 assert pathmagic
 
 
-# class FocalLoss(nn.modules.loss._WeightedLoss):
 class FocalLoss(nn.Module):
     def __init__(self, num_classes=0, alpha=0.25, gamma=2):
         super().__init__()
@@ -32,7 +33,69 @@ class FocalLoss(nn.Module):
 
         return torch.mean((alpha * ((1.0 - pt) ** self.gamma) * ce))
 
+
+class CIoULoss(nn.Module):
+    def __init__(self, stuff):
+        super().__init__()
+
+
+    def forward(self, pred_bb, target_bb):
+        pass
+
+        # Compute Intersection over Union
+
+
+### Testing Regression BBox dummy examples
+from modules.utils import (
+    gen_dummy_bbox, xy2cxcy, cxcy2xy
+)
+
+from modules.vis import show_corner_bb
+import matplotlib.pyplot as plt
+
+# Create 5 bbounding boxes
+
+num_bboxes = 5
+img_size = (3, 320, 320)
+min_area = 36
+
+gt_bbs = []
+pred_bbs = []
+
+for n_bbox in range(num_bboxes):
+
+    # Random generate gt and pred bbox
+    gt_bb = gen_dummy_bbox(img_size, min_area)
+    pred_bb = gen_dummy_bbox(img_size, min_area)
+
+    # Add gt and pred bbs
+    gt_bbs.append(gt_bb)
+    pred_bbs.append(pred_bb)
+
+# Convert nested bbs to torch bbs
+gt_bbs = torch.FloatTensor(gt_bbs)
+pred_bbs = torch.FloatTensor(pred_bbs)
+
+# Create dummy img
+dummy_img = torch.zeros(size=img_size).to(torch.uint8)
+dummy_img = torch.permute(dummy_img, (1, 2, 0))
+dummy_img = dummy_img.numpy()
+
+# Get first BBox and convert it
+
+# Create Regression loss (Hubber Loss)
+hubber_loss = nn.SmoothL1Loss()
+
+# Display bbox
+plt.hold(True)
+show_corner_bb(dummy_img, gt_bbs[0], 'green')
+show_corner_bb(dummy_img, pred_bbs[0], 'red')
+plt.show()
+
+
 #
+
+
 # # Testing Focal Loss
 # device = ['cuda' if torch.cuda.is_available() else 'cpu'][0]
 #
