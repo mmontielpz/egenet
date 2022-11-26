@@ -417,33 +417,29 @@ def create_corner_rect(bb, color):
 
 def create_center_point(bb, color):
     bb = np.array(bb, dtype=np.float32)
+    print(bb)
     xc = int((bb[0] + bb[2]) // 2)
     yc = int((bb[1] + bb[3]) // 2)
-    return plt.plot(xc, yc, color=color)
+    print(f'xc: {xc}')
+    print(f'yc: {yc}')
+    return plt.plot(yc, xc, marker="o", markersize=2,
+                    markeredgecolor=color, markerfacecolor=color)
+    # return plt.plot(xc, yc, color='r')
 
 
 def show_corner_bb(im, bb, color=None):
 
     # Create figure and axes
-    fig, ax = plt.subplots(1)
+    # fig, ax = plt.subplots(1)
 
     # Display the image
-    ax.imshow(im)
+    plt.imshow(im, origin='upper')
 
     # Add the patch to the axes
-    ax.add_patch(create_corner_rect(bb, color))
+    plt.gca().add_patch(create_corner_rect(bb, color))
 
     # Add the patch to the axes
-    create_center_point(bb, color)
-
-    # Setting plot to axes
-    # ax.plot()
+    plt.gca().add_patch(create_center_point(bb, color)[0])
 
     # Display the figure
     # plt.show()
-
-
-    # plt.gca().add_patch(create_corner_rect(bb, color),
-    #                    create_center_point(bb, color)
-    #                     )
-    # plt.gca().add_patch(create_center_point(bb, color))

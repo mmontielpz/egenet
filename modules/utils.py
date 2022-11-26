@@ -237,8 +237,8 @@ def gen_dummy_bbox(img_size, min_area):
     while (bbox_w > bbox_h) or (bbox_area < min_area):
 
         # Generate a number > 0 and <= img width
-        x2 = [n for n in np.random.randint(1, img_w, 100) if n > 1 and n <= img_w]
-        y2 = [n for n in np.random.randint(1, img_h, 100) if n > 1 and n <= img_h]
+        x2 = [n for n in np.random.randint(1, img_w, 100) if n > 1 and n < img_w]
+        y2 = [n for n in np.random.randint(1, img_h, 100) if n > 1 and n < img_h]
 
         # Select random choice
         x2 = random.choice(x2)

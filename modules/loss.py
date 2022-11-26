@@ -87,7 +87,7 @@ dummy_img = dummy_img.numpy()
 hubber_loss = nn.SmoothL1Loss()
 
 # Display bbox
-plt.hold(True)
+# plt.hold(True)
 show_corner_bb(dummy_img, gt_bbs[0], 'green')
 show_corner_bb(dummy_img, pred_bbs[0], 'red')
 plt.show()
