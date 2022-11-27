@@ -409,37 +409,41 @@ def plot_multiclass_roc_auc(num_classes, data, thresholds, fig_name, debug=True)
     plt.close()
 
 
-def create_corner_rect(bb, color):
+def create_corner_rect(ax, bb, color):
     bb = np.array(bb, dtype=np.float32)
-    return plt.Rectangle((bb[1], bb[0]), bb[3]-bb[1], bb[2]-bb[0],
-                         color=color, fill=False, lw=1)
+    return mpatches.Rectangle((bb[0], bb[1]), bb[2]-bb[0], bb[3]-bb[1],
+                              color=color, fill=False, lw=1)
 
 
-def create_center_point(bb, color):
+def create_center_point(ax, bb, color):
     bb = np.array(bb, dtype=np.float32)
     print(bb)
     xc = int((bb[0] + bb[2]) // 2)
     yc = int((bb[1] + bb[3]) // 2)
+    print()
     print(f'xc: {xc}')
     print(f'yc: {yc}')
-    return plt.plot(yc, xc, marker="o", markersize=2,
-                    markeredgecolor=color, markerfacecolor=color)
-    # return plt.plot(xc, yc, color='r')
+    print()
+
+    return ax.plot(xc, yc, marker="o", markersize=2,
+                   markeredgecolor=color, markerfacecolor=color)
 
 
 def show_corner_bb(im, bb, color=None):
 
-    # Create figure and axes
-    # fig, ax = plt.subplots(1)
+    # Create axes
+    ax = plt.gca()
+
+    # Change origin of axes
+    ax.invert_yaxis()
 
     # Display the image
-    plt.imshow(im, origin='upper')
+    ax.imshow(im)
 
     # Add the patch to the axes
-    plt.gca().add_patch(create_corner_rect(bb, color))
+    ax.add_patch(create_corner_rect(ax, bb, color))
 
     # Add the patch to the axes
-    plt.gca().add_patch(create_center_point(bb, color)[0])
+    ax.add_patch(create_center_point(ax, bb, color)[0])
 
-    # Display the figure
-    # plt.show()
+    return ax
