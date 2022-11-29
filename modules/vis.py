@@ -2,6 +2,7 @@ import pathmagic
 
 from config import map_class
 
+import torch
 import math
 import numpy as np
 
@@ -9,8 +10,9 @@ import scipy.stats as stats
 
 import seaborn as sns
 import matplotlib.pyplot as plt
-import matplotlib.patches as mpatches
+import matplotlib.patches as patches
 
+from torchvision import ops
 # from modules.mltools import compute_class_roc
 
 assert pathmagic
@@ -411,7 +413,7 @@ def plot_multiclass_roc_auc(num_classes, data, thresholds, fig_name, debug=True)
 
 def create_corner_rect(ax, bb, color):
     bb = np.array(bb, dtype=np.float32)
-    return mpatches.Rectangle((bb[0], bb[1]), bb[2]-bb[0], bb[3]-bb[1],
+    return patches.Rectangle((bb[0], bb[1]), bb[2]-bb[0], bb[3]-bb[1],
                               color=color, fill=False, lw=1)
 
 
@@ -445,5 +447,89 @@ def show_corner_bb(im, bb, color=None):
 
     # Add the patch to the axes
     ax.add_patch(create_center_point(ax, bb, color)[0])
+
+    return ax
+
+
+def display_bbox(ax, bboxes, classes=None, in_format='xyxy',
+                 color='y', line_width=1):
+
+    if type(bboxes) == np.ndarray:
+        bboxes = torch.from_numpy(bboxes)
+
+    if classes:
+        assert len(bboxes) == len(classes)
+
+    # Convert boxes to xywh format
+    bboxes = ops.box_convert(bboxes, in_fmt=in_format, out_fmt='xywh')
+
+    c = 0
+
+    for box in bboxes:
+        x, y, w, h = box.numpy()
+
+        # Getting rectangle of bbox
+        rect = patches.Rectangle((x, y), w, h, linewidth=line_width,
+                                 edgecolor=color, facecolor='none')
+        # Add to
+        ax.add_patch(rect)
+
+        # Display category
+        if classes:
+            if classes[c] == 'pad':
+                continue
+            ax.text(x + 5, y + 20, classes[c], bbox=dict(facecolor='yellow',
+                                                         alpha=0.5))
+
+        c += 1
+
+    return ax
+
+
+def show_bbox(img, bboxes, classes=None, in_format='xyxy',
+              color='y', line_width=1):
+
+    # Create axes
+    ax = plt.gca()
+
+    # Change origin of axes
+    ax.invert_yaxis()
+
+    # Display the image
+    ax.imshow(img)
+
+    # Add the patch to the axes
+    display_bbox(ax, bboxes, classes, in_format, color, line_width)
+
+    return ax
+
+
+def show_grid(img, x_points, y_points, special_point=None):
+    # Create axes
+    ax = plt.gca()
+
+    # Change origin of axes
+    ax.invert_yaxis()
+
+    # Display the image
+    ax.imshow(img)
+
+    # Add the patch to the axes
+    # ax.add_patch(display_grid(ax, x_points, y_points, special_point))
+    display_grid(ax, x_points, y_points, special_point)
+
+    return ax
+
+
+def display_grid(ax, x_points, y_points, special_point=None):
+    # plot grid
+    for x in x_points:
+        for y in y_points:
+            ax.scatter(x, y, color="w", marker='+')
+
+    # plot a special point we want to emphasize on the grid
+    if special_point:
+        x, y = special_point
+        ax.scatter(x, y, color="red", marker='+')
 
     return ax

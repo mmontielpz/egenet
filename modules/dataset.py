@@ -12,18 +12,69 @@ from config import map_class
 assert pathmagic
 
 
-class TSCDataset(Dataset):
+class TSDataset(Dataset):
     def __init__(
         self,
         dataset_name,
+        task_type,
         annotations,
         root_path,
         transform
     ):
         self.dataset_name = dataset_name
+        self.task_type = task_type
         self.annotations = annotations
         self.root_path = root_path
         self.transform = transform
+
+    def data_transformation(self, idx, img, label=None):
+
+        # Check task type (classification or detection)
+        if self.task_type.lower() == 'c':
+            # Classification task
+            img = self.transform(image=img)['image']
+
+            # Convert label class to torch tensor
+            label = torch.as_tensor(label, dtype=torch.int64)
+
+            bbox = None
+
+        elif self.task_type.lower() == 'd':
+            # Detection task
+            bbox = [label[0], label[1], label[2], label[3]]
+
+            # Apply transformation
+            aug = self.transform(image=img, bboxes=bbox)
+
+            # Getting img
+            img = aug['image']
+
+            # Getting bbox
+            bbox = aug['bboxes'][0]
+
+        else:
+            raise ValueError(f"{self.task_type.lower()} doesn't exist")
+
+        if img is None:
+            raise ValueError(f"{idx} sample get none img")
+
+        if bbox:
+            # Check len of bboxes != 0
+            if len(bbox) == 0:
+                raise ValueError(f'{idx} sample get none bbox')
+            else:
+                # Getting label class
+                label = label[-1]
+
+                # Convert label class to torch tensor
+                label = torch.as_tensor(label, dtype=torch.int64)
+
+                # Concatenate bbox coordinates and label class
+                label = torch.cat((bbox, label))
+        else:
+            bbox = None
+
+        return img, label
 
     def get_data(self, idx_type, idx):
 
@@ -75,13 +126,8 @@ class TSCDataset(Dataset):
 
         # Apply data transformation
         if self.transform:
-            img = self.transform(image=np_img)
-
-            if img is None:
-                raise ValueError(f"{class_name} sample get none value")
-
-        # Torch conversion
-        label = torch.as_tensor(label, dtype=torch.int64)
+            img, label = self.data_transformation(class_name,
+                                                  np_img, label=label)
 
         return img, label
 
@@ -101,13 +147,9 @@ class TSCDataset(Dataset):
 
         # Apply data transformation
         if self.transform:
-            img = self.transform(image=np_img)
-
-            if img is None:
-                raise ValueError(f"{idx} sample get none value")
+            img, label = self.data_transformation(idx, np_img, label=label)
 
         # Torch conversion
         img = torch.as_tensor(img, dtype=torch.float32)
-        label = torch.as_tensor(label, dtype=torch.int64)
 
         return img, label

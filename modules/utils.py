@@ -9,8 +9,13 @@ import random
 import numpy as np
 import pandas as pd
 
+from torchvision import ops
+
 from typing import Optional
 from sklearn.model_selection import train_test_split
+
+import matplotlib.pyplot as plt
+from modules.vis import show_grid, display_bbox
 
 assert pathmagic
 
@@ -233,12 +238,19 @@ def gen_dummy_bbox(img_size, min_area):
     bbox_w = img_w
     bbox_h = 0
     bbox_area = 0
+    flag = False
 
-    while (bbox_w > bbox_h) or (bbox_area < min_area):
+    while (bbox_w > bbox_h) or (bbox_area < min_area) or flag:
 
         # Generate a number > 0 and <= img width
         x2 = [n for n in np.random.randint(1, img_w, 100) if n > 1 and n < img_w]
         y2 = [n for n in np.random.randint(1, img_h, 100) if n > 1 and n < img_h]
+
+        if not x2 or not y2:
+            flag = True
+            continue
+        else:
+            flag = False
 
         # Select random choice
         x2 = random.choice(x2)
@@ -247,6 +259,12 @@ def gen_dummy_bbox(img_size, min_area):
         # Generate a number > 0 and <= img width
         x1 = [n for n in np.random.randint(1, x2, 100) if n > 1 and n < x2]
         y1 = [n for n in np.random.randint(1, y2, 100) if n > 1 and n < y2]
+
+        if not x1 or not y1:
+            flag = True
+            continue
+        else:
+            flag = False
 
         # Select random choice
         x1 = random.choice(x1)
@@ -310,3 +328,228 @@ def cxcy2xy(bbs):
     y2 = cy + 0.5 * h
     boxes = torch.stack((x1, y1, x2, y2), axis=-1)
     return boxes
+
+
+def gen_anchor_centers(out_size):
+    out_h, out_w = out_size
+
+    anchor_pts_x = torch.arange(0, out_w) + 0.5
+    anchor_pts_y = torch.arange(0, out_h) + 0.5
+
+    return anchor_pts_x, anchor_pts_y
+
+
+def gen_anchor_base(anchor_pts_x, anchor_pts_y,
+                    anchor_scales, anchor_ratios, out_size):
+
+    # Get num of anchor boxes
+    num_anchor_boxes = len(anchor_scales) * len(anchor_ratios)
+
+    # Create anchor base
+    # Shape [1, h_map, w_map, num_anchor_boxes, 4]
+    anchor_base = torch.zeros(1, anchor_pts_x.size(dim=0),
+                              anchor_pts_y.size(dim=0),
+                              num_anchor_boxes, 4)
+
+    # For each anchor point x and anchor point y
+    # Generate an anchor box with some scale and ratio
+    for ix, xc in enumerate(anchor_pts_x):
+        for jx, yc in enumerate(anchor_pts_y):
+            anchor_boxes = torch.zeros((num_anchor_boxes, 4))
+            c = 0
+            for i, scale in enumerate(anchor_scales):
+                for j, ratio in enumerate(anchor_ratios):
+                    w = scale * ratio
+                    h = scale
+
+                    x_min = xc - w / 2
+                    y_min = yc - h / 2
+                    x_max = xc + w / 2
+                    y_max = yc + h / 2
+
+                    anchor_boxes[c, :] = torch.Tensor([x_min, y_min,
+                                                       x_max, y_max])
+                    c += 1
+
+            anchor_base[:, ix, jx, :] = ops.clip_boxes_to_image(anchor_boxes,
+                                                                size=out_size)
+
+    return anchor_base
+
+
+def get_anchors(anchor_boxes, gt_bboxes, gt_classes, th=0.45):
+
+    # Get the size and shape parameters
+    batch_size, w_map, h_map, anchors = anchor_boxes.shape
+
+
+def project_bboxes(bboxes, w_scale_factor, h_scale_factor, mode='a2p'):
+    assert mode in ['a2p', 'p2a']
+
+    batch_size = bboxes.size(dim=0)
+    proj_bboxes = bboxes.clone().reshape(batch_size, -1, 4)
+
+    # Indicating padded bboxes
+    invalid_bbox_mask = (proj_bboxes == -1)
+
+    if mode.lower() == 'a2p':
+        # Activation map to pixel image
+        proj_bboxes[:, :, [0, 2]] *= w_scale_factor
+        proj_bboxes[:, :, [1, 3]] *= h_scale_factor
+
+    else:
+        # Pixel image to activation map
+        proj_bboxes[:, :, [0, 2]] /= w_scale_factor
+        proj_bboxes[:, :, [1, 3]] /= h_scale_factor
+
+    # Fill padded bboxes back with -1
+    proj_bboxes.masked_fill_(invalid_bbox_mask, -1)
+    proj_bboxes.resize_as_(bboxes)
+
+    return proj_bboxes
+
+
+def test_bboxes(bboxes_cfg):
+
+    # Getting test bboxes configuration
+    debug = bboxes_cfg["debug"]
+    img = bboxes_cfg["img"]
+    num_bboxes = bboxes_cfg["num_bboxes"]
+    img_size = bboxes_cfg["img_size"]
+    min_area = bboxes_cfg["min_area"]
+    out_shape = bboxes_cfg["out_shape"]
+    anchor_scales = bboxes_cfg["anchor_scales"]
+    anchor_ratios = bboxes_cfg["anchor_ratios"]
+
+    gt_bbs = []
+    pred_bbs = []
+
+    # Generate bounding boxes
+    for n_bboxes in range(num_bboxes):
+
+        # Random generate gt and pred bbox
+        gt_bb = gen_dummy_bbox(img_size, min_area)
+        pred_bb = gen_dummy_bbox(img_size, min_area)
+
+        # Add to gt and pred lists
+        gt_bbs.append(gt_bb)
+        pred_bbs.append(pred_bb)
+
+    # Select random bbox
+    gt_bb = random.choice(gt_bbs)
+    pred_bb = random.choice(pred_bb)
+
+    # Convert lists to numpy arrays
+    gt_bb = np.array(gt_bb)
+    pred_bb = np.array(pred_bb)
+
+    # Convert numpy array to PyTorch Tensor
+    gt_bb = torch.as_tensor(gt_bb)
+    pred_bb = torch.as_tensor(pred_bb)
+
+    # Generate anchor center points
+    anchor_pts_x, anchor_pts_y = gen_anchor_centers(out_shape)
+
+    # Getting both img and shape width and also height
+    img_c, img_w, img_h = img_size
+    out_w, out_h = out_shape
+
+    # Generate scale factors (both width and height)
+    w_scale_factor = img_w // out_w
+    h_scale_factor = img_h // out_h
+
+    # Generate anchor base
+    anchor_base = gen_anchor_base(anchor_pts_x, anchor_pts_y,
+                                  anchor_scales, anchor_ratios, out_shape)
+
+    # Generate all anchor boxes
+    anchor_boxes_all = anchor_base.repeat(img.size(dim=1), 1, 1, 1, 1)
+
+    # Generation projections
+    anchor_boxes_proj = project_bboxes(anchor_boxes_all, w_scale_factor,
+                                       h_scale_factor, mode='a2p')
+
+    # Get random anchor points
+    max_boxes = len(anchor_boxes_proj[0])
+    sp_x = random.randint(0, max_boxes-1)
+    sp_y = random.randint(0, max_boxes-1)
+
+    # Plot anchor boxes around selected anchor points
+    sp = [sp_x, sp_y]
+
+    boxes = anchor_boxes_proj[0][sp[0], sp[1]]
+
+    if debug:
+        # Convert PyTorch Tensor img to numpy array
+        img = torch.permute(img, (1, 2, 0))
+        img = img.numpy()
+
+        # Getting projections
+        # anchor_pts_x_proj = anchor_pts_x.clone() * w_scale_factor
+        # anchor_pts_y_proj = anchor_pts_y.clone() * h_scale_factor
+
+        # ax = show_grid(img, anchor_pts_x_proj, anchor_pts_y_proj,
+        #                (anchor_pts_x_proj[sp[0]], anchor_pts_y_proj[sp[1]]))
+        # display_bbox(ax, boxes)
+        # plt.show()
+
+
+def test_proposed_anchors(anchors_cfg):
+
+    gt_bboxes = anchors_cfg["gt_bboxes"]
+    img_size = anchors_cfg["img_size"]
+    out_size = anchors_cfg["out_size"]
+
+    # Getting bot img and out width and height
+    img_c, img_w, img_h = img_size
+    out_w, out_h = out_size
+
+    # Generate scale factors (both width and height)
+    w_scale_factor = img_w // out_w
+    h_scale_factor = img_h // out_h
+
+    # Project gt bboxes onto the feature map
+    gt_bboxes_proj = project_bboxes(gt_bboxes,
+                                    w_scale_factor,
+                                    h_scale_factor,
+                                    mode='p2a')
+
+    # Getting positive and negatives anchors
+    # p_anchor_idx, n_anchor_idx, gt_conf_scores, \
+    #     gt_offsets, gt_class_pos, p_anchor_coords, \
+    #     n_anchor_coords, pos_
+
+
+# debug = True
+# num_bboxes = 5
+# img_size = (3, 320, 320)
+# out_shape = (40, 40)
+# min_area = 36
+# anchor_scales = [2, 4, 6]
+# anchor_ratios = [0.5, 1, 1.5]
+# anchor_thresholds = [0.70, 0.35]
+# img = torch.zeros(size=img_size).to(torch.uint8)
+#
+# bboxes_cfg = {
+#     "img": img,
+#     "num_bboxes": num_bboxes,
+#     "img_size": img_size,
+#     "out_shape": out_shape,
+#     "min_area": min_area,
+#     "anchor_scales": anchor_scales,
+#     "anchor_ratios": anchor_ratios,
+#     "anchor_thresholds": anchor_thresholds,
+#     "debug": debug
+# }
+#
+# test_bboxes(bboxes_cfg)
+
+
+### Testing proposed anchors
+
+# Getting gt boxes and gt classes
+
+# get_anchors()
+
+# def get_anchors(anchor_boxes, gt_bboxes, gt_classes, th=0.45):
+# gt_bboxes =

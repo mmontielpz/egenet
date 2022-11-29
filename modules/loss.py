@@ -46,54 +46,6 @@ class CIoULoss(nn.Module):
 
 
 ### Testing Regression BBox dummy examples
-from modules.utils import (
-    gen_dummy_bbox, xy2cxcy, cxcy2xy
-)
-
-from modules.vis import show_corner_bb
-import matplotlib.pyplot as plt
-
-# Create 5 bbounding boxes
-
-num_bboxes = 5
-img_size = (3, 320, 320)
-min_area = 36
-
-gt_bbs = []
-pred_bbs = []
-
-for n_bbox in range(num_bboxes):
-
-    # Random generate gt and pred bbox
-    gt_bb = gen_dummy_bbox(img_size, min_area)
-    pred_bb = gen_dummy_bbox(img_size, min_area)
-
-    # Add gt and pred bbs
-    gt_bbs.append(gt_bb)
-    pred_bbs.append(pred_bb)
-
-# Convert nested bbs to torch bbs
-gt_bbs = torch.FloatTensor(gt_bbs)
-pred_bbs = torch.FloatTensor(pred_bbs)
-
-# Create dummy img
-dummy_img = torch.zeros(size=img_size).to(torch.uint8)
-dummy_img = torch.permute(dummy_img, (1, 2, 0))
-dummy_img = dummy_img.numpy()
-
-# Get first BBox and convert it
-
-# Create Regression loss (Hubber Loss)
-hubber_loss = nn.SmoothL1Loss()
-
-# Display bbox
-# plt.hold(True)
-show_corner_bb(dummy_img, gt_bbs[0], 'green')
-show_corner_bb(dummy_img, pred_bbs[0], 'red')
-plt.show()
-
-
-#
 
 
 # # Testing Focal Loss

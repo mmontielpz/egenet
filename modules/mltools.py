@@ -18,7 +18,7 @@ from torch.utils.data import DataLoader
 from albumentations.pytorch import ToTensorV2
 
 from modules.loss import FocalLoss
-from modules.dataset import TSCDataset
+from modules.dataset import TSDataset
 from modules.metrics import CMetrics
 
 from modules.utils import get_path
@@ -32,15 +32,34 @@ assert pathmagic
 
 
 class Transforms:
-    def __init__(self, img_size):
-        self.transforms = A.Compose(
-            [A.Resize(img_size, img_size),
-             A.Normalize(mean=[0.485, 0.456, 0.406],
-                         std=[0.229, 0.224, 0.225],),
-             ToTensorV2()])
+    def __init__(self, task_type, img_size, det_fmt='pascal_voc'):
+
+        ops = [A.Resize(img_size, img_size),
+               A.Normalize(mean=[0.485, 0.456, 0.406],
+                           std=[0.229, 0.224, 0.225],)]
+
+        ops.append(ToTensorV2())
+
+        # if augs:
+        #     augs = [
+
+        if task_type.lower() == 'c':
+            # Classification task
+            self.transforms = A.Compose(ops)
+
+        elif task_type.lower() == 'd':
+            # Detection task
+            bbox_fmt = {'format': det_fmt,
+                        'min_area': 8,
+                        'min_visibility': 0.1,
+                        'label_fields': []
+                        }
+
+            self.transforms = A.Compose(ops, bbox_params=bbox_fmt)
 
     def __call__(self, image, *args, **kwags):
-        return self.transforms(image=np.array(image))['image']
+        # return self.transforms(image=np.array(image))['image']
+        return self.transforms(image=np.array(image))
 
 
 def get_sample(data, idx, show=True):
@@ -146,18 +165,29 @@ def load_dataset(cfg):
     df_test = pd.read_csv(csv_test, sep=";", engine="python")
 
     # Create Data transformation
-    transform = Transforms(img_size=cfg.DATASET.IMAGE_SIZE)
+    transform = Transforms(img_size=cfg.DATASET.IMAGE_SIZE,
+                           task_type=cfg.DATASET.TASK.lower())
 
-    # Create Dataset
-    train_dataset = TSCDataset(cfg.DATASET.NAME.lower(),
-                               df_train, data_path, transform)
-    # Create Dataset
-    valid_dataset = TSCDataset(cfg.DATASET.NAME.lower(),
-                               df_valid, data_path, transform)
+    # Create Train Dataset
+    train_dataset = TSDataset(dataset_name=cfg.DATASET.NAME.lower(),
+                              task_type=cfg.DATASET.TASK.lower(),
+                              annotations=df_train,
+                              root_path=data_path,
+                              transform=transform)
 
-    # Create Dataset
-    test_dataset = TSCDataset(cfg.DATASET.NAME.lower(),
-                              df_test, data_path, transform)
+    # Create Valid Dataset
+    valid_dataset = TSDataset(dataset_name=cfg.DATASET.NAME.lower(),
+                              task_type=cfg.DATASET.TASK.lower(),
+                              annotations=df_valid,
+                              root_path=data_path,
+                              transform=transform)
+
+    # Create Test Dataset
+    test_dataset = TSDataset(dataset_name=cfg.DATASET.NAME.lower(),
+                             task_type=cfg.DATASET.TASK.lower(),
+                             annotations=df_test,
+                             root_path=data_path,
+                             transform=transform)
 
     dataset = {}
     dataset["train"] = train_dataset
