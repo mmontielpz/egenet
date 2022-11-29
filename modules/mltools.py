@@ -704,39 +704,26 @@ def predict(img, model, topk=5):
 
 
 def compute_class_observations(class_id, gt, preds, prob_preds, threshold):
-
     tp = 0
     fp = 0
     tn = 0
     fn = 0
 
-    # Extract sample by sample
-    for actual_value, pred_value, pred_prob in zip(gt, preds, prob_preds):
+    for actual_value, pred_value, pred_prob, in zip(gt, preds, prob_preds):
 
-        # True positives or False negatives
-        if actual_value == class_id:
+        if pred_prob >= threshold:
 
-            # True positive
-            if actual_value == pred_value:
+            if actual_value == pred_value and class_id == actual_value:
+                tp += 1
 
-                # Check threshold
-                if pred_prob >= threshold:
-                    tp += 1
-                else:
-                    fn += 1
-
-            # False negative
-            else:
-                fn += 1
-        # False positive or true negatives
+            elif actual_value != class_id and pred_value == class_id:
+                fp += 1
         else:
 
-            # False positive
-            if pred_value == class_id:
-                fp += 1
+            if actual_value == class_id and pred_value != actual_value:
+                fn += 1
 
-            # True negative
-            else:
+            elif actual_value != class_id and pred_value == actual_value or pred_value != actual_value:
                 tn += 1
 
     return tp, fp, tn, fn
@@ -769,22 +756,15 @@ def compute_fpr(fp, tn):
 
 
 def compute_class_roc(class_id, gt, preds, probs_preds, thresholds):
-
     roc_points = []
-
     for th in thresholds:
-
-        # Compute predictions with specific prob threshold
         tp, fp, tn, fn = compute_class_observations(class_id, gt, preds, probs_preds, th)
 
-        # Compute tpr and fpr
         tpr = compute_tpr(tp, fn)
         fpr = compute_fpr(fp, tn)
 
-        # Add roc point
         roc_points.append([fpr, tpr])
 
-    # Adjusting points
     fprs = []
     tprs = []
 
@@ -794,11 +774,10 @@ def compute_class_roc(class_id, gt, preds, probs_preds, thresholds):
 
         tprs.append([point1[0], point2[0]])
         fprs.append([point1[1], point2[1]])
-
-    # Compute AUC
     auc = sum(np.trapz(tprs, fprs)) + 1
 
-    return tprs, fprs, auc
+    return roc_points, auc
+
 
 
 def activation_map(feature_conv, weight_softmax, class_idx):

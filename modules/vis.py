@@ -13,7 +13,7 @@ import matplotlib.pyplot as plt
 import matplotlib.patches as patches
 
 from torchvision import ops
-# from modules.mltools import compute_class_roc
+from modules.mltools import compute_class_roc
 
 assert pathmagic
 
@@ -369,45 +369,38 @@ def plot_class_roc_auc(tpr, fpr,  auc, fig_name, debug=True):
     plt.close()
 
 
-def plot_multiclass_roc_auc(num_classes, data, thresholds, fig_name, debug=True):
-
+def plot_multiclass_roc_auc(num_classes, data, thresholds,
+                            fig_name, debug=True):
     for class_id in range(num_classes):
-
-        # Compute class observations
-        tpr, fpr, auc = compute_class_roc(class_id, data["gt"], data["pred"], data["prob"], thresholds)
-
-        # Create label legend
+        roc_points, auc = compute_class_roc(class_id, data["gt"], data["pred"], data["prob"], thresholds)
+        fprs = []
+        tprs = []
+        for roc_point in roc_points:
+            fpr, tpr = roc_point
+            fprs.append(fpr)
+            tprs.append(tpr)
         legend_ = str(class_id) + " vs Rest (AUC=%0.4f)" % (auc)
-
-        # Plot auroc
         plt.plot(
-            tpr,
-            fpr,
+            fprs,
+            tprs,
             marker='o',
             markersize=4,
             clip_on=False,
             label=legend_
         )
-
     plt.plot([0, 1], [0, 1], color='navy', linestyle='--', label=None)
     plt.xlim([-0.05, 1.05])
     plt.ylim([-0.05, 1.05])
-
     plt.xlabel('False Positive Rate')
     plt.ylabel('True Positive Rate')
-    # plt.title('AUROC curve, AUC=%.4f' % auc)
-
-    # Avoid duplicates label legends
     handles, labels = plt.gca().get_legend_handles_labels()
     by_label = dict(zip(labels, handles))
     plt.legend(by_label.values(), by_label.keys(), loc="lower right")
-
     if debug:
         plt.show()
-
     plt.draw()
     if fig_name:
-        plt.savefig(fig_name, format='svg', dpi=300)
+        plt.savefig(fig_name, format='svg', dpi=96)
     plt.close()
 
 
