@@ -4,23 +4,16 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from modules.utils import (
-    one_hot_batch, xy2cxcy
-)
-
 assert pathmagic
 
 
 class FocalLoss(nn.Module):
-    def __init__(self, num_classes=0, alpha=0.25, gamma=2):
+    def __init__(self, alpha=0.25, gamma=2):
         super().__init__()
-        self.num_classes = num_classes
         self.alpha = alpha
         self.gamma = gamma
 
     def forward(self, pred_logits, target):
-        # Make targets to one-hot encoder
-        target = one_hot_batch(target.unsqueeze(1), num_classes=self.num_classes).float()
         pred = pred_logits.sigmoid()
         ce = F.binary_cross_entropy_with_logits(pred_logits, target, reduction='none')
 

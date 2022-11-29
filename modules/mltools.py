@@ -21,7 +21,9 @@ from modules.loss import FocalLoss
 from modules.dataset import TSDataset
 from modules.metrics import CMetrics
 
-from modules.utils import get_path
+from modules.utils import (
+    get_path, one_hot_batch
+)
 
 from modules.aug import (
     add_shadow, add_darken, add_brighten,
@@ -377,6 +379,7 @@ def calculate_accuracy(y_pred, y_target):
 
 def one_epoch(params, mode):
 
+    num_classes = params["num_classes"]
     dataloader = params["dataloader"]
     model = params["model"]
     device = params["device"]
@@ -420,8 +423,11 @@ def one_epoch(params, mode):
             # Get probabilities
             probs = model_probs(outputs)
 
+            # Make targets to one-hot encoder
+            target = one_hot_batch(y.unsqueeze(1), num_classes=num_classes).float()
+
             # Compute loss
-            loss = loss_fn(probs, y)
+            loss = loss_fn(probs, target)
 
             # Backward
             loss.backward()
@@ -487,14 +493,20 @@ def one_epoch(params, mode):
 
             with torch.no_grad():
 
-                # Model prediction output
-                y_pred = model(x)
+                # Prediction
+                outputs = model(x)
+
+                # Get probabilities
+                probs = model_probs(outputs)
+
+                # Make targets to one-hot encoder
+                target = one_hot_batch(y.unsqueeze(1), num_classes=num_classes).float()
 
                 # Compute loss
-                loss = loss_fn(y_pred, y)
+                loss = loss_fn(probs, target)
 
                 # Add batch samples to metrics object
-                metrics.add_samples(y_pred, y)
+                metrics.add_samples(outputs, y)
 
                 # Getting batch loss
                 batch_loss += loss.item() * x.size(0)

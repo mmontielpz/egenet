@@ -14,9 +14,6 @@ from torchvision import ops
 from typing import Optional
 from sklearn.model_selection import train_test_split
 
-import matplotlib.pyplot as plt
-from modules.vis import show_grid, display_bbox
-
 assert pathmagic
 
 
