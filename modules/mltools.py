@@ -51,28 +51,48 @@ class Transforms:
 
         elif task_type.lower() == 'd':
             # Detection task
-            bbox_fmt = {'format': det_fmt,
-                        'min_area': 8,
-                        'min_visibility': 0.1,
-                        'label_fields': []
-                        }
+            bbox_fmt = {'format': det_fmt, 'min_area': 8,
+                        'min_visibility': 0.1, 'label_fields': []}
 
             self.transforms = A.Compose(ops, bbox_params=bbox_fmt)
 
-    def __call__(self, image, *args, **kwags):
-        # return self.transforms(image=np.array(image))['image']
-        return self.transforms(image=np.array(image))
+        else:
+            raise ValueError(f"{task_type.lower()} task doesn't exists")
+
+    def __call__(self, image, bbox=None, *args, **kwags):
+        if bbox:
+            return self.transforms(image=np.array(image), bboxes=bbox)
+        else:
+            return self.transforms(image=np.array(image))
 
 
-def get_sample(data, idx, show=True):
+def get_sample(data, idx, task_type, show=True):
+    # Extract data
     x, y = data[idx]
+
+    if task_type.lower() == 'd':
+
+        # Getting class id
+        class_num = int(y[-1])
+
+        # Getting bbox
+        y = y[:-1].tolist()
+
+        y.append(class_num)
+
+    elif task_type.lower() == 'c':
+        # Getting class id
+        class_num = y.item()
+
+    else:
+        raise ValueError(f"{task_type.lower()} task doesn't exists")
 
     if show:
         x = inv_norm(x)
         x = torch.permute(x, (1, 2, 0))
         x = np.array(x)
 
-    return x, y.item()
+    return x, y
 
 
 def get_random_samples(dataset_name, data, n_samples):
@@ -153,6 +173,9 @@ def load_dataset(cfg):
 
     elif cfg.DATASET.NAME.lower() == 'lisac':
         data_path += "lisaC/"
+
+    elif cfg.DATASET.NAME.lower() == 'lisad':
+        data_path += "lisaD/"
 
     else:
         raise ValueError(f"The dataset {cfg.DATASET.NAME} doesn't exists")

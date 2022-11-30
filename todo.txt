@@ -1,13 +1,5 @@
-TODO:
+***TODO***
 
-# Create validation accuracy by class ***
+# Traffic Sign Detection
 
-# Create classification metrics
-
-
-# Work on lisa traffic sign classification
-
-
-# Work on proposed block or Backbone for Traffic Sign Classification
-
-# Get Classificatio metrics
+# Get model performance metrics

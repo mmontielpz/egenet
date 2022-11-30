@@ -54,19 +54,19 @@ def plot_config(plot_cfg=None):
     plt.rcParams.update(plot_cfg)
 
 
-def show_sample(img, label, ax=None):
-
-    if not ax:
-        fig, ax = plt.subplots()
-
-    ax.grid(False)
-    ax.set_xticks([])
-    ax.set_yticks([])
-    ax.set_xlabel(label)
-
-    ax.imshow(img)
-
-    plt.show()
+# def show_sample(img, label, ax=None):
+#
+#     if not ax:
+#         fig, ax = plt.subplots()
+#
+#     ax.grid(False)
+#     ax.set_xticks([])
+#     ax.set_yticks([])
+#     ax.set_xlabel(label)
+#
+#     ax.imshow(img)
+#
+#     plt.show()
 
 
 def show_noise(orig_img, noise_img, label=None, ax=None):
@@ -444,39 +444,124 @@ def show_corner_bb(im, bb, color=None):
     return ax
 
 
-def display_bbox(ax, bboxes, classes=None, in_format='xyxy',
+def put_text(ax, img_size, bbox, class_name, color=None):
+
+    # Getting img width and height
+    img_c, img_w, img_h = img_size
+
+    # Getting bbox coordinates (x1, y1, x2, y2)
+    left = bbox[0]
+    right = bbox[2]
+
+    top = bbox[1]
+    bot = bbox[3]
+
+    # Formatting class name
+    label = '{:s}:'.format(class_name)
+    # label += ' {0:.2f}%'.format(confidence)
+
+    # Get img center value
+    img_center = img_w // 2
+
+    # Check if bbox is on left side or right side
+    if (left - img_center) > (right - img_center):
+        # Left side
+        label_pos_x = right
+
+    else:
+        label_pos_x = left
+
+    # Getting width of bbox
+    # bbox_w = right - left
+
+    # Adding width bbox offset to label (extra movement on x-axis)
+    # label_pos_x = label_pos_x + bbox_w
+    label_pos_x = label_pos_x + 0.5
+
+    # Getting y-axis position
+    label_pos_y = top - 2.5
+
+    return ax.text(label_pos_x, label_pos_y, label,
+                   bbox=dict(facecolor=color, edgecolor=color, alpha=1),
+                   fontsize=12, weight='bold')
+
+
+def display_bbox(ax, dataset_name, img_size, label, in_format='xyxy',
                  color='y', line_width=1):
 
-    if type(bboxes) == np.ndarray:
-        bboxes = torch.from_numpy(bboxes)
+    # Get original bbox coordinates
+    orig_bbox = label[:-1]
+    class_id = label[-1]
 
-    if classes:
-        assert len(bboxes) == len(classes)
+    # Getting class name
+    class_name = map_class(dataset_name, "id", class_id)
+
+    if type(orig_bbox) == np.ndarray:
+        bboxes = torch.from_numpy(orig_bbox)
+
+    elif type(orig_bbox) == list:
+        bboxes = torch.as_tensor(orig_bbox)
+
+    # if class_name:
+    #     assert len(bboxes) == len(class_name)
 
     # Convert boxes to xywh format
-    bboxes = ops.box_convert(bboxes, in_fmt=in_format, out_fmt='xywh')
+    bbox = ops.box_convert(bboxes, in_fmt=in_format, out_fmt='xywh')
+    # box = bboxes.unsqueeze(0)
+    # print(box)
 
-    c = 0
+    # TODO: Need to fix for N bboxes
+    x, y, w, h = bbox.numpy()
 
-    for box in bboxes:
-        x, y, w, h = box.numpy()
+    # Getting rectangle of bbox
+    rect = patches.Rectangle((x, y), w, h, linewidth=line_width,
+                             edgecolor=color, facecolor='none')
+    # Add to
+    ax.add_patch(rect)
 
-        # Getting rectangle of bbox
-        rect = patches.Rectangle((x, y), w, h, linewidth=line_width,
-                                 edgecolor=color, facecolor='none')
-        # Add to
-        ax.add_patch(rect)
-
-        # Display category
-        if classes:
-            if classes[c] == 'pad':
-                continue
-            ax.text(x + 5, y + 20, classes[c], bbox=dict(facecolor='yellow',
-                                                         alpha=0.5))
-
-        c += 1
+    # Set label
+    put_text(ax, img_size, orig_bbox, class_name, color)
 
     return ax
+
+
+def show_sample(img, show_cfg):
+
+    # Get show configuration
+    task_type = show_cfg["task_type"]
+    label = show_cfg["label"]
+
+    # Create axes
+    ax = plt.gca()
+
+    # Change origin of axes
+    ax.invert_yaxis()
+
+    # Display the image
+    ax.imshow(img)
+
+    # Check task type
+    if task_type.lower() == 'c':
+        # Classification task
+        ax.set_xlabel(label)
+
+    elif task_type.lower() == 'd':
+        # Detection task
+        dataset_name = show_cfg["dataset_name"]
+        in_format = show_cfg["in_format"]
+        color = show_cfg["color"]
+        line_width = show_cfg["line_width"]
+
+        # show bbox
+        display_bbox(ax, dataset_name, img.shape, label,
+                     in_format, color, line_width)
+
+    else:
+        raise ValueError(f"{task_type.lower()} doesn't exists")
+
+    plt.show()
+
+
 
 
 def show_bbox(img, bboxes, classes=None, in_format='xyxy',

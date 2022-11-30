@@ -40,11 +40,12 @@ class TSDataset(Dataset):
             bbox = None
 
         elif self.task_type.lower() == 'd':
+
             # Detection task
-            bbox = [label[0], label[1], label[2], label[3]]
+            bbox = [[label[0], label[1], label[2], label[3]]]
 
             # Apply transformation
-            aug = self.transform(image=img, bboxes=bbox)
+            aug = self.transform(image=img, bbox=bbox)
 
             # Getting img
             img = aug['image']
@@ -69,8 +70,11 @@ class TSDataset(Dataset):
                 # Convert label class to torch tensor
                 label = torch.as_tensor(label, dtype=torch.int64)
 
+                # Convert bbox coordinates to torch tensor
+                bbox = torch.as_tensor(bbox, dtype=torch.float32)
+
                 # Concatenate bbox coordinates and label class
-                label = torch.cat((bbox, label))
+                label = torch.cat((bbox, label.unsqueeze(dim=0)))
         else:
             bbox = None
 
@@ -78,6 +82,7 @@ class TSDataset(Dataset):
 
     def get_data(self, idx_type, idx):
 
+        # Getting img
         if idx_type.lower() == "num":
 
             # Get filename
@@ -88,6 +93,27 @@ class TSDataset(Dataset):
             # Get label
             label_list = self.annotations["label"].tolist()
             label = label_list[idx]
+
+            # Check if Object Detection task to get bbox
+            if self.task_type.lower() == 'd':
+
+                x1_list = self.annotations["x1"].tolist()
+                x1 = x1_list[idx]
+
+                x2_list = self.annotations["x2"].tolist()
+                x2 = x2_list[idx]
+
+                y1_list = self.annotations["y1"].tolist()
+                y1 = y1_list[idx]
+
+                y2_list = self.annotations["y2"].tolist()
+                y2 = y2_list[idx]
+
+                # Create bbox with pascal voc fmt (x1, y1, x2, y2)
+                label = [x1, y1, x2, y2, label]
+
+            else:
+                raise ValueError(f"{self.task_type.lower()} doesn't exist")
 
         elif idx_type.lower() == "name":
 
@@ -108,15 +134,29 @@ class TSDataset(Dataset):
             filename = self.root_path + filename
             label = class_sample["label"].values[0]
 
+            # Check if Object Detection task to get bbox
+            if self.task_type.lower() == 'd':
+
+                x1_list = class_sample["x1"].tolist()
+                x1 = x1_list[idx]
+
+                x2_list = class_sample["x2"].tolist()
+                x2 = x2_list[idx]
+
+                y1_list = class_sample["y1"].tolist()
+                y1 = y1_list[idx]
+
+                y2_list = class_sample["y2"].tolist()
+                y2 = y2_list[idx]
+
+                # Create bbox with pascal voc fmt (x1, y1, x2, y2)
+                label = [x1, y1, x2, y2, label]
+
+            else:
+                raise ValueError(f"{self.task_type.lower()} doesn't exist")
+
         else:
             raise ValueError(f"Invalid {idx_type}")
-
-        return filename, label
-
-    def get_item_by_class(self, class_name):
-
-        # Get filename and label from data frame
-        filename, label = self.get_data("name", class_name)
 
         # Load img
         img = Image.open(filename).convert('RGB')
@@ -124,10 +164,16 @@ class TSDataset(Dataset):
         # Convert PIL fmt to np array fmt
         np_img = np.asarray(img).astype(np.float32)
 
+        return np_img, label
+
+    def get_item_by_class(self, class_name):
+
+        # Get image and label from data frame
+        img, label = self.get_data("name", class_name)
+
         # Apply data transformation
         if self.transform:
-            img, label = self.data_transformation(class_name,
-                                                  np_img, label=label)
+            img, label = self.data_transformation(class_name, img, label)
 
         return img, label
 
@@ -136,18 +182,12 @@ class TSDataset(Dataset):
 
     def __getitem__(self, idx):
 
-        # Get filename and label from data frame
-        filename, label = self.get_data("num", idx)
-
-        # Load img
-        img = Image.open(filename).convert('RGB')
-
-        # Convert PIL fmt to np array fmt
-        np_img = np.asarray(img).astype(np.float32)
+        # Get image and label from data frame
+        img, label = self.get_data("num", idx)
 
         # Apply data transformation
         if self.transform:
-            img, label = self.data_transformation(idx, np_img, label=label)
+            img, label = self.data_transformation(idx, img, label=label)
 
         # Torch conversion
         img = torch.as_tensor(img, dtype=torch.float32)
