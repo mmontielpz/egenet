@@ -15,6 +15,8 @@ import matplotlib.patches as patches
 from torchvision import ops
 from modules.mltools import compute_class_roc
 
+from modules.utils import check_img
+
 assert pathmagic
 
 
@@ -53,20 +55,6 @@ def plot_config(plot_cfg=None):
     # Update rcPrams
     plt.rcParams.update(plot_cfg)
 
-
-# def show_sample(img, label, ax=None):
-#
-#     if not ax:
-#         fig, ax = plt.subplots()
-#
-#     ax.grid(False)
-#     ax.set_xticks([])
-#     ax.set_yticks([])
-#     ax.set_xlabel(label)
-#
-#     ax.imshow(img)
-#
-#     plt.show()
 
 
 def show_noise(orig_img, noise_img, label=None, ax=None):
@@ -449,6 +437,9 @@ def put_text(ax, img_size, bbox, class_name, color=None):
     # Getting img width and height
     img_c, img_w, img_h = img_size
 
+    if torch.is_tensor(bbox):
+        bbox = bbox.tolist()
+
     # Getting bbox coordinates (x1, y1, x2, y2)
     left = bbox[0]
     right = bbox[2]
@@ -486,15 +477,8 @@ def put_text(ax, img_size, bbox, class_name, color=None):
                    fontsize=12, weight='bold')
 
 
-def display_bbox(ax, dataset_name, img_size, label, in_format='xyxy',
-                 color='y', line_width=1):
-
-    # Get original bbox coordinates
-    orig_bbox = label[:-1]
-    class_id = label[-1]
-
-    # Getting class name
-    class_name = map_class(dataset_name, "id", class_id)
+def display_bbox(ax, dataset_name, img_size, orig_bbox, class_id=None,
+                 in_format='xyxy', color='y', line_width=1):
 
     if type(orig_bbox) == np.ndarray:
         bboxes = torch.from_numpy(orig_bbox)
@@ -502,25 +486,51 @@ def display_bbox(ax, dataset_name, img_size, label, in_format='xyxy',
     elif type(orig_bbox) == list:
         bboxes = torch.as_tensor(orig_bbox)
 
+    elif type(orig_bbox) == tuple:
+        bboxes = torch.as_tensor(orig_bbox)
+
+    elif torch.is_tensor(orig_bbox):
+        bboxes = orig_bbox.clone()
+
     # if class_name:
     #     assert len(bboxes) == len(class_name)
 
     # Convert boxes to xywh format
-    bbox = ops.box_convert(bboxes, in_fmt=in_format, out_fmt='xywh')
+    bboxes = ops.box_convert(bboxes, in_fmt=in_format, out_fmt='xywh')
+
     # box = bboxes.unsqueeze(0)
-    # print(box)
 
-    # TODO: Need to fix for N bboxes
-    x, y, w, h = bbox.numpy()
+    if len(bboxes) > 1:
 
-    # Getting rectangle of bbox
-    rect = patches.Rectangle((x, y), w, h, linewidth=line_width,
-                             edgecolor=color, facecolor='none')
-    # Add to
-    ax.add_patch(rect)
+        for bbox in bboxes:
 
-    # Set label
-    put_text(ax, img_size, orig_bbox, class_name, color)
+            # TODO: Need to fix for N bboxes
+            x, y, w, h = bbox.numpy()
+
+            # Getting rectangle of bbox
+            rect = patches.Rectangle((x, y), w, h, linewidth=line_width,
+                                     edgecolor=color, facecolor='none')
+            # Add to
+            ax.add_patch(rect)
+
+    else:
+
+        # TODO: Need to fix for N bboxes
+        x, y, w, h = bbox.numpy()
+
+        # Getting rectangle of bbox
+        rect = patches.Rectangle((x, y), w, h, linewidth=line_width,
+                                 edgecolor=color, facecolor='none')
+        # Add to
+        ax.add_patch(rect)
+
+        if class_id is not None:
+
+            # Getting class name
+            class_name = map_class(dataset_name, "id", class_id)
+
+            # Set label
+            put_text(ax, img_size, orig_bbox, class_name, color)
 
     return ax
 
@@ -529,7 +539,7 @@ def show_sample(img, show_cfg):
 
     # Get show configuration
     task_type = show_cfg["task_type"]
-    label = show_cfg["label"]
+    label = show_cfg["class_id"]
 
     # Create axes
     ax = plt.gca()
@@ -551,17 +561,16 @@ def show_sample(img, show_cfg):
         in_format = show_cfg["in_format"]
         color = show_cfg["color"]
         line_width = show_cfg["line_width"]
+        bbox = show_cfg["bbox"]
 
         # show bbox
-        display_bbox(ax, dataset_name, img.shape, label,
+        display_bbox(ax, dataset_name, img.shape, bbox, label,
                      in_format, color, line_width)
 
     else:
         raise ValueError(f"{task_type.lower()} doesn't exists")
 
     plt.show()
-
-
 
 
 def show_bbox(img, bboxes, classes=None, in_format='xyxy',
@@ -588,6 +597,11 @@ def show_grid(img, x_points, y_points, special_point=None):
 
     # Change origin of axes
     ax.invert_yaxis()
+
+    # Validate img
+    if not isinstance(img, type(np.array)):
+        # Check img
+        img = check_img(img)
 
     # Display the image
     ax.imshow(img)
