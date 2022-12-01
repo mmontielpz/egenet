@@ -454,12 +454,12 @@ class AnchorGenerator:
 
         # Fill padded bboxes back with -1
         proj_bboxes.masked_fill_(invalid_bbox_mask, -1)
-        self.proj_bboxes = proj_bboxes.resize_as_(self.anchor_boxes)
+        return proj_bboxes.resize_as_(self.anchor_boxes)
 
     def get_random_anchor_pts(self):
 
         # Getting bboxes projection
-        self.get_bboxes_projection()
+        proj_bboxes = self.get_bboxes_projection()
 
         # Get random anchor points
         max_boxes = len(self.proj_bboxes[0])
@@ -475,8 +475,7 @@ class AnchorGenerator:
         anchor_pts_proj = (anchor_pts_x_proj[anchor_point_x],
                            anchor_pts_y_proj[anchor_point_y])
         # Select an anchor box
-        return self.proj_bboxes[0][anchor_point_x, anchor_point_y], \
-            anchor_pts_proj
+        return proj_bboxes[0][anchor_point_x, anchor_point_y], anchor_pts_proj
 
     def get_all_anchor_pts(self):
         pass
