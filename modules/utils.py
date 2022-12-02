@@ -311,7 +311,8 @@ class AnchorGenerator:
                  batch_size,
                  img_size,
                  out_size,
-                 anchor_scales,
+                 anchor_design,
+                 anchor_sizes,
                  anchor_ratios):
 
         self.batch_size = batch_size
@@ -320,7 +321,8 @@ class AnchorGenerator:
         self.out_h = list(out_size)[1]
         self.img_w = img_size.shape[1]
         self.img_h = img_size.shape[2]
-        self.anchor_scales = anchor_scales
+        self.anchor_design = anchor_design
+        self.anchor_sizes = anchor_sizes
         self.anchor_ratios = anchor_ratios
 
         self.anchor_boxes = self.init_anchor_boxes()
@@ -340,7 +342,7 @@ class AnchorGenerator:
     def get_anchor_base(self, batch_size):
 
         # Get num of anchor boxes
-        num_anchor_boxes = len(self.anchor_scales) * len(self.anchor_ratios)
+        num_anchor_boxes = len(self.anchor_sizes) * len(self.anchor_ratios)
 
         # Create empty anchor base
         anchor_base = torch.zeros(1, self.anchor_pts_x.size(dim=0),
@@ -357,12 +359,20 @@ class AnchorGenerator:
                 anchor_idx = 0
 
                 # For each scale and ratio generate an anchor box
-                for i, scale in enumerate(self.anchor_scales):
+                for i, size in enumerate(self.anchor_sizes):
                     for j, ratio in enumerate(self.anchor_ratios):
 
                         # Calculating its width and height
-                        w = scale * ratio
-                        h = scale
+                        if self.anchor_design.lower() == 'area':
+                            w = np.sqrt(size * ratio) / self.img_w
+                            h = np.sqrt(size / ratio) / self.img_h
+
+                        elif self.anchor_design.lower() == 'scales':
+                            w = size * ratio
+                            h = size
+
+                        else:
+                            raise ValueError("{self.anchor_design} anchor design doesn't exists")
 
                         x_min = xc - w / 2
                         y_min = yc - h / 2

@@ -80,6 +80,49 @@ class TSDataset(Dataset):
 
         return img, label
 
+    def get_bbox_area(self, bbox):
+
+        # Getting bbox width (x2 - x1)
+        width = bbox[2] - bbox[0]
+
+        # Getting bbox height (y2 - y1)
+        height = bbox[3] - bbox[1]
+
+        # Compute bbox area
+        return int(round(width * height))
+
+    def get_areas(self):
+
+        # Get len of data
+        tot_data = self.annotations.shape[0]
+
+        areas = []
+
+        # Get each data
+        for idx in range(tot_data):
+
+            img, label = self.__getitem__(idx)
+
+            # Extract bbox
+            bbox = label[:-1]
+            bbox = bbox.tolist()
+
+            # Getting bbox area
+            area = self.get_bbox_area(bbox)
+
+            # Adding areas
+            areas.append(area)
+
+        # Convert areas list to np array
+        areas = np.array(areas)
+
+        # Get min, mean, max areas
+        min_area = areas.min()
+        mean_area = int(round(areas.mean()))
+        max_area = areas.max()
+
+        return min_area, mean_area, max_area
+
     def get_data(self, idx_type, idx):
 
         # Getting img
