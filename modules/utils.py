@@ -240,11 +240,6 @@ def one_hot_batch(target: torch.Tensor,
         return target_onehot.scatter_(1, target, 1.0)
 
 
-def bb_area(left_top_corner, right_bottom_corner):
-    hw = torch.clamp(right_bottom_corner - left_top_corner, min=0.0)
-    return hw[..., 0] * hw[..., 1]
-
-
 def gen_dummy_bbox(img_size, min_area):
 
     # Getting width and height of image
@@ -310,55 +305,16 @@ def gen_dummy_od_sample(img_size, min_area):
     return dummy_img, dummy_bb
 
 
-def xy2cxcy(bbs):
-    """
-    Convert bounding boxes from boundary coordinates (x1, y1, x2, y2)
-    to center-size coordinates (cx, cy, w, h).
-
-    :param bbs: bounding boxes in boundary coordinates, a tensor of size
-    (n_bboxes, 4)
-    :return: bounding boxes in center-size coordinates, a tensor of size
-    (n_bboxes, 4)
-    """
-
-    x1, y1, x2, y2 = bbs[:, 0], bbs[:, 1], bbs[:, 2], bbs[:, 3]
-    cx = (x1 + x2) / 2
-    cy = (y1 + y2) / 2
-    w = x2 - x1
-    h = y2 - y1
-    boxes = torch.stack((cx, cy, w, h), axis=-1)
-    return boxes
-
-
-def cxcy2xy(bbs):
-    """
-    Convert bounding boxes from center-size coordinates (cx, cy, w, h)
-    to boundary coordinates (x1, y1, x2, y2).
-
-    :param cxcy: bounding boxes in center-size coordinates, a tensor of size
-    (n_boxes, 4)
-    :return: bounding boxes in boundary coordinates, a tensor of size
-    (n_boxes, 4)
-    """
-    cx, cy, w, h = bbs[:, 0], bbs[:, 1], bbs[:, 2], bbs[:, 3]
-    x1 = cx - 0.5 * w
-    y1 = cy - 0.5 * h
-    x2 = cx + 0.5 * w
-    y2 = cy + 0.5 * h
-    boxes = torch.stack((x1, y1, x2, y2), axis=-1)
-    return boxes
-
-
 class AnchorGenerator:
 
     def __init__(self,
+                 batch_size,
                  img_size,
                  out_size,
-                 mode,
                  anchor_scales,
                  anchor_ratios):
 
-        self.mode = mode
+        self.batch_size = batch_size
         self.out_size = out_size
         self.out_w = list(out_size)[0]
         self.out_h = list(out_size)[1]
@@ -377,14 +333,11 @@ class AnchorGenerator:
 
     def get_scale_factors(self):
 
-        # print("img width")
-        # print(type(self.img_w))
-
         # Calculate scale factors for both width and height
         self.w_scale_factor = self.img_w // self.out_w
         self.h_scale_factor = self.img_h // self.out_h
 
-    def get_anchor_base(self):
+    def get_anchor_base(self, batch_size):
 
         # Get num of anchor boxes
         num_anchor_boxes = len(self.anchor_scales) * len(self.anchor_ratios)
@@ -428,41 +381,45 @@ class AnchorGenerator:
                     anchor_boxes, size=self.out_size)
 
         # Generate all anchor boxes
-        return anchor_base.repeat(self.img_w, 1, 1, 1, 1)
+        return anchor_base.repeat(batch_size, 1, 1, 1, 1)
 
-    def get_bboxes_projection(self):
-        assert self.mode in ['a2p', 'p2a']
+    def get_bboxes_projection(self, anchor_boxes=None,
+                              w_scale_factor=None,
+                              h_scale_factor=None,
+                              mode=None):
+        assert mode in ['a2p', 'p2a']
 
-        batch_size = self.anchor_boxes.size(dim=0)
-        proj_bboxes = self.anchor_boxes.clone().reshape(batch_size, -1, 4)
+        batch_size = anchor_boxes.size(dim=0)
+        proj_bboxes = anchor_boxes.clone().reshape(batch_size, -1, 4)
 
         # Indicating padded bboxes
         invalid_bbox_mask = (proj_bboxes == -1)
 
-        if self.mode.lower() == 'a2p':
+        if mode.lower() == 'a2p':
             # Activation map to pixel img
-            proj_bboxes[:, :, [0, 2]] *= self.w_scale_factor
-            proj_bboxes[:, :, [1, 3]] *= self.h_scale_factor
+            proj_bboxes[:, :, [0, 2]] *= w_scale_factor
+            proj_bboxes[:, :, [1, 3]] *= h_scale_factor
 
-        elif self.mode.lower() == 'p2a':
+        elif mode.lower() == 'p2a':
             # Pixel image to activation map
-            proj_bboxes[:, :, [0, 2]] /= self.w_scale_factor
-            proj_bboxes[:, :, [1, 3]] /= self.h_scale_factor
+            proj_bboxes[:, :, [0, 2]] /= w_scale_factor
+            proj_bboxes[:, :, [1, 3]] /= h_scale_factor
 
         else:
-            raise ValueError(f"{self.mode.lower()} mode doesn't exists")
+            raise ValueError(f"{mode.lower()} mode doesn't exists")
 
         # Fill padded bboxes back with -1
         proj_bboxes.masked_fill_(invalid_bbox_mask, -1)
-        return proj_bboxes.resize_as_(self.anchor_boxes)
+        return proj_bboxes.resize_as_(anchor_boxes)
 
-    def get_random_anchor_pts(self):
+    def get_random_anchor_pts(self, mode):
 
         # Getting bboxes projection
-        proj_bboxes = self.get_bboxes_projection()
+        proj_bboxes = self.get_bboxes_projection(
+            self.anchor_boxes, self.w_scale_factor, self.h_scale_factor, mode)
 
         # Get random anchor points
-        max_boxes = len(self.proj_bboxes[0])
+        max_boxes = len(proj_bboxes[0])
 
         # Generate point coordinates for both x and y axis
         anchor_point_x = random.randint(0, max_boxes-1)
@@ -482,11 +439,14 @@ class AnchorGenerator:
 
     def init_anchor_boxes(self):
 
+        # Get scale factors
+        self.get_scale_factors()
+
         # Get anchor center points
         self.get_anchor_centers()
 
         # Get anchor base
-        return self.get_anchor_base()
+        return self.get_anchor_base(self.batch_size)
 
     def gen_anchor_projections(self):
 
@@ -499,15 +459,156 @@ class AnchorGenerator:
 
         return anchor_pts_x_proj, anchor_pts_y_proj
 
+    def get_iou_mat(self, batch_size, anchor_boxes, gt_bboxes):
+
+        # Flatten anchor boxes
+        anchor_boxes_flat = anchor_boxes.reshape(batch_size, -1, 4)
+
+        # Get total anchor boxes for a single image
+        tot_anchor_boxes = anchor_boxes_flat.size(dim=1)
+
+        # Create a placeholder to compute IoUs amongst the boxes
+        ious_mat = torch.zeros((batch_size, tot_anchor_boxes,
+                                gt_bboxes.size(dim=1)))
+
+        # Compute IoU of the anchor boxes with the gt bboxes for all the images
+        for i in range(batch_size):
+            gt_bbox = gt_bboxes[i]
+            anchor_boxes = anchor_boxes_flat[i]
+
+            ious_mat[i, :] = ops.box_iou(anchor_boxes, gt_bbox.unsqueeze(0))
+
+        return ious_mat
+
+    def calc_gt_offsets(self, pos_anchor_coords, gt_bbox_mapping):
+
+        pos_anchor_coords = ops.box_convert(pos_anchor_coords,
+                                            in_fmt='xyxy', out_fmt='cxcywh')
+        gt_bbox_mapping = ops.box_convert(gt_bbox_mapping,
+                                          in_fmt='xyxy', out_fmt='cxcywh')
+
+        gt_cx, gt_cy, gt_w, gt_h = gt_bbox_mapping[:, 0], gt_bbox_mapping[:, 1],\
+            gt_bbox_mapping[:, 2], gt_bbox_mapping[:, 3]
+
+        anchor_cx, anchor_cy, anchor_w, anchor_h = pos_anchor_coords[:, 0],\
+            pos_anchor_coords[:, 1], pos_anchor_coords[:, 2], pos_anchor_coords[:, 3]
+
+        # Calculating the offset
+        tx = (gt_cx - anchor_cx) / anchor_w
+        ty = (gt_cy - anchor_cy) / anchor_h
+        tw = torch.log(gt_w / anchor_w)
+        th = torch.log(gt_h / anchor_h)
+
+        return torch.stack([tx, ty, tw, th], dim=-1)
+
+    def get_anchors(self, anchor_boxes, gt_bboxes, gt_classes, anchor_th=0.45):
+
+        # Get the size and shape parameters
+        batch_size, w_map, h_map, anchors, _ = anchor_boxes.shape
+
+        # Get total number of anchor boxes in a single image
+        tot_anchor_boxes = anchors * w_map * h_map
+
+        # Get the IoU matrix which contains IoU of every anchor box against all
+        # the ground truth bboxes in an image
+        iou_mat = self.get_iou_mat(batch_size, anchor_boxes, gt_bboxes)
+
+        # For every ground truth bbox in an image, find the iou with the anchor
+        # box which it overlaps the most
+        max_iou_per_gt_box, _ = iou_mat.max(dim=1, keepdim=True)
+
+        # Get Positive Anchor Boxes
+
+        # Condition 1: the anchor box with the max iou for every gt bbox
+        positive_anchor_mask = torch.logical_and(iou_mat == max_iou_per_gt_box,
+                                                 max_iou_per_gt_box > 0)
+
+        # Condition 2: anchor boxes with iou above a threshold with any of the
+        # gt bboxes
+        positive_anchor_mask = torch.logical_or(positive_anchor_mask,
+                                                iou_mat > anchor_th)
+
+        # Get separate indices in the batch
+        positive_anchor_idx_sep = torch.where(positive_anchor_mask)[0]
+
+        # Combine all the batches and get the idxs of the +ve anchor boxes
+        positive_anchor_mask = positive_anchor_mask.flatten(start_dim=0,
+                                                            end_dim=1)
+        positive_anchor_idx = torch.where(positive_anchor_mask)[0]
+
+        # For every anchor box, get the iou and the idx of the gt bbox it
+        # overlaps with the most
+        max_iou_per_anchor, max_iou_per_anchor_idx = iou_mat.max(dim=-1)
+        max_iou_per_anchor = max_iou_per_anchor.flatten(start_dim=0, end_dim=1)
+
+        # Get iou scores of the +ve anchor boxes
+        gt_conf_scores = max_iou_per_anchor[positive_anchor_idx]
+
+        # Get gt classes of the +ve anchor boxes
+
+        # Expand gt classes to map against every anchor box
+        gt_classes_expand = gt_classes.view(batch_size, 1, 1).expand(batch_size, tot_anchor_boxes, 1)
+
+        # For every anchor box, consider only the class of the gt bbox it
+        # overlaps with the most
+        gt_class = torch.gather(gt_classes_expand, -1, max_iou_per_anchor_idx.unsqueeze(-1)).squeeze(-1)
+
+        # Combine all the batches and get the mapped classes of the +ve anchor
+        # boxes
+        gt_class = gt_class.flatten(start_dim=0, end_dim=1)
+        gt_class_pos = gt_class[positive_anchor_idx]
+
+        # Get bbox coordinates of the +ve anchor boxes
+
+        # Expand all the gt bboxes to map against every anchor box
+        gt_bboxes_expand = gt_bboxes.view(batch_size, 1, 1, 4).expand(batch_size, tot_anchor_boxes, 1, 4)
+
+        # For every anchor box, consider only the coordinates of the gt bbox it
+        # overlaps with the most
+        gt_bboxes = torch.gather(gt_bboxes_expand, -2, max_iou_per_anchor_idx.reshape(batch_size, tot_anchor_boxes, 1, 1).repeat(1, 1, 1, 4))
+
+        # Combine al the batches and get the mapped gt bbox coordinates of the
+        # +ve anchor boxes
+        gt_bboxes = gt_bboxes.flatten(start_dim=0, end_dim=2)
+        gt_bboxes_pos = gt_bboxes[positive_anchor_idx]
+
+        # Get coordinates of +ve anchor boxes
+
+        # Flatten all the anchor boxes
+        anchor_boxes_flat = anchor_boxes.flatten(start_dim=0, end_dim=-2)
+        positive_anchor_coords = anchor_boxes_flat[positive_anchor_idx]
+
+        # Calculate gt offsets
+        gt_offsets = self.calc_gt_offsets(positive_anchor_coords, gt_bboxes_pos)
+
+        # get -ve anchors
+
+        # condition: select the anchor boxes with max iou less than the
+        # threshold
+        negative_anchor_mask = (max_iou_per_anchor < anchor_th)
+        negative_anchor_idx = torch.where(negative_anchor_mask)[0]
+
+        # Sample -ve samples to match the +ve samples
+        negative_anchor_idx = negative_anchor_idx[
+            torch.randint(0, negative_anchor_idx.shape[0],
+                          (positive_anchor_idx.shape[0], ))]
+
+        negative_anchor_coords = anchor_boxes_flat[negative_anchor_idx]
+
+        anchors = {
+            "gt_scores": gt_conf_scores,
+            "gt_offsets": gt_offsets,
+            "gt_class_pos": gt_class_pos,
+            "positive_anchor_idx": positive_anchor_idx,
+            "positive_anchor_coords": positive_anchor_coords,
+            "negative_anchor_idx": negative_anchor_idx,
+            "negative_anchor_coords": negative_anchor_coords,
+            "positive_anchor_idx_sep": positive_anchor_idx_sep
+        }
+
+        return anchors
 
 
-
-
-# TODO: Check get req anc from source code
-# def get_anchors(anchor_boxes, gt_bboxes, gt_classes, th=0.45):
-#
-#     # Get the size and shape parameters
-#     batch_size, w_map, h_map, anchors = anchor_boxes.shape
 
 
 def test_bboxes(bboxes_cfg):
@@ -593,64 +694,3 @@ def test_bboxes(bboxes_cfg):
                         (anchor_pts_x_proj[sp[0]], anchor_pts_y_proj[sp[1]]))
         display_bbox(ax, boxes)
         plt.show()
-
-
-def test_proposed_anchors(anchors_cfg):
-
-    gt_bboxes = anchors_cfg["gt_bboxes"]
-    img_size = anchors_cfg["img_size"]
-    out_size = anchors_cfg["out_size"]
-
-    # Getting bot img and out width and height
-    img_c, img_w, img_h = img_size
-    out_w, out_h = out_size
-
-    # Generate scale factors (both width and height)
-    w_scale_factor = img_w // out_w
-    h_scale_factor = img_h // out_h
-
-    # Project gt bboxes onto the feature map
-    gt_bboxes_proj = project_bboxes(gt_bboxes,
-                                    w_scale_factor,
-                                    h_scale_factor,
-                                    mode='p2a')
-
-    # Getting positive and negatives anchors
-    # p_anchor_idx, n_anchor_idx, gt_conf_scores, \
-    #     gt_offsets, gt_class_pos, p_anchor_coords, \
-    #     n_anchor_coords, pos_
-
-
-# debug = True
-# num_bboxes = 5
-# img_size = (3, 320, 320)
-# out_shape = (40, 40)
-# min_area = 36
-# anchor_scales = [2, 4, 6]
-# anchor_ratios = [0.5, 1, 1.5]
-# anchor_thresholds = [0.70, 0.35]
-# img = torch.zeros(size=img_size).to(torch.uint8)
-#
-# bboxes_cfg = {
-#     "img": img,
-#     "num_bboxes": num_bboxes,
-#     "img_size": img_size,
-#     "out_shape": out_shape,
-#     "min_area": min_area,
-#     "anchor_scales": anchor_scales,
-#     "anchor_ratios": anchor_ratios,
-#     "anchor_thresholds": anchor_thresholds,
-#     "debug": debug
-# }
-#
-# test_bboxes(bboxes_cfg)
-
-
-### Testing proposed anchors
-
-# Getting gt boxes and gt classes
-
-# get_anchors()
-
-# def get_anchors(anchor_boxes, gt_bboxes, gt_classes, th=0.45):
-# gt_bboxes =

@@ -137,17 +137,10 @@ class TSDataset(Dataset):
             # Check if Object Detection task to get bbox
             if self.task_type.lower() == 'd':
 
-                x1_list = class_sample["x1"].tolist()
-                x1 = x1_list[idx]
-
-                x2_list = class_sample["x2"].tolist()
-                x2 = x2_list[idx]
-
-                y1_list = class_sample["y1"].tolist()
-                y1 = y1_list[idx]
-
-                y2_list = class_sample["y2"].tolist()
-                y2 = y2_list[idx]
+                x1 = class_sample["x1"].item()
+                x2 = class_sample["x2"].item()
+                y1 = class_sample["y1"].item()
+                y2 = class_sample["y2"].item()
 
                 # Create bbox with pascal voc fmt (x1, y1, x2, y2)
                 label = [x1, y1, x2, y2, label]

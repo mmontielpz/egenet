@@ -497,26 +497,22 @@ def display_bbox(ax, dataset_name, img_size, orig_bbox, class_id=None,
 
     # Convert boxes to xywh format
     bboxes = ops.box_convert(bboxes, in_fmt=in_format, out_fmt='xywh')
-
     # box = bboxes.unsqueeze(0)
 
-    if len(bboxes) > 1:
+    if len(list(bboxes.size())) > 1:
 
         for bbox in bboxes:
 
-            # TODO: Need to fix for N bboxes
             x, y, w, h = bbox.numpy()
 
             # Getting rectangle of bbox
             rect = patches.Rectangle((x, y), w, h, linewidth=line_width,
-                                     edgecolor=color, facecolor='none')
+                                    edgecolor=color, facecolor='none')
             # Add to
             ax.add_patch(rect)
 
     else:
-
-        # TODO: Need to fix for N bboxes
-        x, y, w, h = bbox.numpy()
+        x, y, w, h = bboxes.numpy()
 
         # Getting rectangle of bbox
         rect = patches.Rectangle((x, y), w, h, linewidth=line_width,
@@ -573,8 +569,7 @@ def show_sample(img, show_cfg):
     plt.show()
 
 
-def show_bbox(img, bboxes, classes=None, in_format='xyxy',
-              color='y', line_width=1):
+def show_img(img):
 
     # Create axes
     ax = plt.gca()
@@ -582,11 +577,37 @@ def show_bbox(img, bboxes, classes=None, in_format='xyxy',
     # Change origin of axes
     ax.invert_yaxis()
 
+    # Validate img
+    if not isinstance(img, type(np.array)):
+        # Check img
+        img = check_img(img)
+
+    # Display the image
+    ax.imshow(img)
+
+    return ax
+
+
+def show_bbox(dataset_name, img, img_size, bboxes, classes=None,
+              in_format='xyxy', color='y', line_width=1):
+
+    # Create axes
+    ax = plt.gca()
+
+    # Change origin of axes
+    ax.invert_yaxis()
+
+    # Validate img
+    if not isinstance(img, type(np.array)):
+        # Check img
+        img = check_img(img)
+
     # Display the image
     ax.imshow(img)
 
     # Add the patch to the axes
-    display_bbox(ax, bboxes, classes, in_format, color, line_width)
+    display_bbox(ax, dataset_name, img_size, bboxes, classes,
+                 in_format, color, line_width)
 
     return ax
 
