@@ -123,6 +123,8 @@ class LWTBlock(nn.Module):
                 nn.Conv2d(in_fts, exp_fts, kernel_size=3,
                           stride=stride, padding=1, bias=False),
                 # Pointwise
+                # nn.Conv2d(exp_fts, out_fts, kernel_size=1),
+                # nn.Conv2d(exp_fts, out_fts, 1, 1, 0, bias=False),
                 nn.Conv2d(exp_fts, out_fts, kernel_size=1),
                 nn.BatchNorm2d(out_fts),
                 nn.LeakyReLU()

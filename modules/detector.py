@@ -23,7 +23,7 @@ class RegDet(nn.Module):
 
         self.num_anchors = cfg.ANCHORS.NUM_ANCHORS
         self.num_classes = cfg.DATASET.NUM_CLASSES
-        self.arch_blocks = cfg.MODEL.BACKBONE_ARCH[-3:]
+        self.arch_blocks = cfg.MODEL.BACKBONE_ARCH[cfg.MODEL.FIRST_DET_BLOCK:]
         self.last_fmapout = cfg.MODEL.FE_FMAPOUT
         self.heads = self.create_heads()
 
@@ -33,14 +33,18 @@ class RegDet(nn.Module):
         # For each feature map create a detector head
         for block in self.arch_blocks:
 
+            print("create head")
+            print(block)
+
             # Getting block components
             fmap = block[0]
+            num_anchors = block[1]
             out_ch = block[-1]
 
             # Adding a detector head
             heads += [
                 DetectorHead(fmap, self.last_fmapout,
-                             self.num_anchors, self.num_classes, out_ch)
+                             num_anchors, self.num_classes, out_ch)
             ]
 
         return heads
@@ -50,6 +54,8 @@ class RegDet(nn.Module):
         bbox_preds = []
 
         for x, head in zip(x, self.heads):
+
+            print(f'input head: {x.size()}')
 
             # Classification and bbox prediction for N feature map
             cls_pred, bbox_pred = head(x)

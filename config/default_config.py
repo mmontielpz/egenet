@@ -1,6 +1,11 @@
 from yacs.config import CfgNode as CN
 
 
+def calc_fmap_out(fmap_in, ks, stride, padding):
+    fmap_out = ((fmap_in - ks + 2 * padding) / 2) + 1
+    return int(fmap_out)
+
+
 def get_block_cfg(num_block, fts, max_fts, min_fts,
                   init_exp_ratio, exp_ratio):
 
@@ -18,7 +23,6 @@ def get_block_cfg(num_block, fts, max_fts, min_fts,
 
         else:
             red_fts = max_fts
-
     else:
 
         # Validate first block
@@ -46,8 +50,8 @@ def get_block_cfg(num_block, fts, max_fts, min_fts,
     return fts, red_fts, stride, exp_ratio
 
 
-def get_arch_cfg(img_size, last_fmap_out, min_fts, max_fts,
-                 init_exp_ratio, exp_ratio):
+def get_arch_cfg(img_size, num_anchors, last_fmap_out, min_fts,
+                 max_fts, init_exp_ratio, exp_ratio):
 
     # Set feature map
     feature_map = img_size
@@ -66,11 +70,15 @@ def get_arch_cfg(img_size, last_fmap_out, min_fts, max_fts,
         in_ch, out_ch, stride, exp_ratio = get_block_cfg(
             num_block, in_ch, max_fts, min_fts, init_exp_ratio, exp_ratio)
 
-        # Divide feature map
-        feature_map = feature_map // stride
+        # Calculate feature map output size
+        feature_map = calc_fmap_out(feature_map, 3, stride, 1)
+
+        # Calculate num of anchor boxes
+        anchors_per_fmap = (feature_map ** 2) * num_anchors
 
         # Add block to dictionary
-        arch.append([feature_map, min_fts, exp_ratio, stride, in_ch, out_ch])
+        arch.append([feature_map, anchors_per_fmap,
+                     exp_ratio, stride, in_ch, out_ch])
 
         # Update new in channels/ input features
         in_ch = out_ch
@@ -97,7 +105,7 @@ _C.DATASET.VALID_SIZE = 0.3
 # Anchors configuration
 _C.ANCHORS = CN()
 
-_C.ANCHORS.RATIOS = [1, 1.5, 2, 2.5]
+_C.ANCHORS.NUM_ANCHORS = 6
 
 # General model configuration
 _C.MODEL = CN()
@@ -111,14 +119,16 @@ _C.MODEL.EXP_RATIO = 2
 _C.MODEL.MAX_FEATURES = 512
 _C.MODEL.MIN_FEATURES_RATIO = 4
 _C.MODEL.MIN_FEATURES = _C.MODEL.MAX_FEATURES // _C.MODEL.MIN_FEATURES_RATIO
-_C.MODEL.FE_FMAPOUT = 7
-_C.MODEL.CLF_FMAPOUT = 2
+_C.MODEL.FIRST_DET_BLOCK = 4
+_C.MODEL.FE_FMAPOUT = 1
+_C.MODEL.CLF_FMAPOUT = 1
 _C.MODEL.BACKBONE_NAME = "nca"
 _C.MODEL.DETECTOR_NAME = "reg"
 _C.MODEL.BACKBONE_MODE = True
 
 # Get backbone architecture configuration/structure
 arch_cfg = get_arch_cfg(_C.DATASET.IMAGE_SIZE,
+                        _C.ANCHORS.NUM_ANCHORS,
                         _C.MODEL.FE_FMAPOUT,
                         _C.MODEL.MIN_FEATURES,
                         _C.MODEL.MAX_FEATURES,

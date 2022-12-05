@@ -74,6 +74,7 @@ class NCA(nn.Module):
         self.cfg = cfg
 
         self.arch = cfg.MODEL.BACKBONE_ARCH
+        self.first_det_block = cfg.MODEL.FIRST_DET_BLOCK
         self.num_cls = cfg.DATASET.NUM_CLASSES
         self.clf_last_fmap = cfg.MODEL.CLF_FMAPOUT
         self.fe_last_fmap = cfg.MODEL.FE_FMAPOUT
@@ -92,14 +93,14 @@ class NCA(nn.Module):
         feature_map = self.cfg.DATASET.IMAGE_SIZE
 
         # Block counter
-        num_block = 0
+        self.num_block = 0
 
         # Building backbone/feature extractor
         while feature_map >= self.fe_last_fmap:
 
             # Get first block configuration
             feature_map, min_fts, exp_ratio, stride, \
-                self.in_ch, out_ch = self.arch[num_block]
+                self.in_ch, out_ch = self.arch[self.num_block]
 
             # Adding a block
             fe += [
@@ -114,13 +115,14 @@ class NCA(nn.Module):
             self.in_ch = out_ch
 
             # Counting num of blocks
-            num_block += 1
+            self.num_block += 1
 
         return fe
 
     def feature_extraction(self, x):
         feature_maps = []
-        num_block = 0
+
+        self.num_block = 0
 
         for layer in self.model:
 
@@ -128,11 +130,11 @@ class NCA(nn.Module):
             x = layer(x)
 
             # Only last three feature maps
-            if num_block >= 2:
+            if self.num_block >= self.first_det_block:
                 feature_maps.append(x)
 
             # Count next block
-            num_block += 1
+            self.num_block += 1
 
         return feature_maps
 
