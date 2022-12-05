@@ -311,9 +311,9 @@ class AnchorGenerator:
                  batch_size,
                  img_size,
                  out_size,
-                 anchor_design,
+                 anchor_shapes,
                  anchor_sizes,
-                 anchor_ratios):
+                 anchor_max_h):
 
         self.batch_size = batch_size
         self.out_size = out_size
@@ -321,9 +321,9 @@ class AnchorGenerator:
         self.out_h = list(out_size)[1]
         self.img_w = img_size.shape[1]
         self.img_h = img_size.shape[2]
-        self.anchor_design = anchor_design
+        self.anchor_shapes = anchor_shapes
         self.anchor_sizes = anchor_sizes
-        self.anchor_ratios = anchor_ratios
+        self.anchor_max_h = anchor_max_h
 
         self.anchor_boxes = self.init_anchor_boxes()
 
@@ -342,7 +342,7 @@ class AnchorGenerator:
     def get_anchor_base(self, batch_size):
 
         # Get num of anchor boxes
-        num_anchor_boxes = len(self.anchor_sizes) * len(self.anchor_ratios)
+        num_anchor_boxes = len(self.anchor_sizes) * len(self.anchor_shapes)
 
         # Create empty anchor base
         anchor_base = torch.zeros(1, self.anchor_pts_x.size(dim=0),
@@ -360,24 +360,31 @@ class AnchorGenerator:
 
                 # For each scale and ratio generate an anchor box
                 for i, size in enumerate(self.anchor_sizes):
-                    for j, ratio in enumerate(self.anchor_ratios):
+                    for j, shape in enumerate(self.anchor_shapes):
 
-                        # Calculating its width and height
-                        if self.anchor_design.lower() == 'area':
-                            w = np.sqrt(size * ratio) / self.img_w
-                            h = np.sqrt(size / ratio) / self.img_h
+                        # Check shape type
+                        if shape.lower() == 'square':
 
-                        elif self.anchor_design.lower() == 'scales':
-                            w = size * ratio
-                            h = size
+                            # Get width and height
+                            w = np.sqrt(size) / self.img_w
+                            h = np.sqrt(size) / self.img_h
+
+                        elif shape.lower() == 'rectangle':
+
+                            # Get width and height
+                            w = np.sqrt(size) / self.img_w
+                            # h_ratio = self.anchor_max_h / np.sqrt(size)
+                            # h_ratio = np.sqrt(size) / self.anchor_max_h
+                            h = np.sqrt(size * 2) / self.img_h
 
                         else:
-                            raise ValueError("{self.anchor_design} anchor design doesn't exists")
+                            raise ValueError("{shape.lower()} anchor design doesn't exists")
 
-                        x_min = xc - w / 2
-                        y_min = yc - h / 2
-                        x_max = xc + w / 2
-                        y_max = yc + h / 2
+                        # Getting anchor coordinates
+                        x_min = xc - (w / 2)
+                        y_min = yc - (h / 2)
+                        x_max = xc + (w / 2)
+                        y_max = yc + (h / 2)
 
                         # Add new anchor box
                         anchor_boxes[anchor_idx, :] = torch.Tensor(

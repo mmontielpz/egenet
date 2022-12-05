@@ -21,6 +21,7 @@ class RegDet(nn.Module):
     def __init__(self, cfg):
         super().__init__()
 
+        self.num_anchors = cfg.ANCHORS.NUM_ANCHORS
         self.num_classes = cfg.DATASET.NUM_CLASSES
         self.arch_blocks = cfg.MODEL.BACKBONE_ARCH[-3:]
         self.last_fmapout = cfg.MODEL.FE_FMAPOUT
@@ -34,13 +35,12 @@ class RegDet(nn.Module):
 
             # Getting block components
             fmap = block[0]
-            min_fts = block[1]
             out_ch = block[-1]
 
             # Adding a detector head
             heads += [
                 DetectorHead(fmap, self.last_fmapout,
-                             self.num_classes, out_ch)
+                             self.num_anchors, self.num_classes, out_ch)
             ]
 
         return heads

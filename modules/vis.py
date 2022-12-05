@@ -627,22 +627,27 @@ def show_grid(img, x_points, y_points, special_point=None):
     # Display the image
     ax.imshow(img)
 
+    # Get img area
+    img_w, img_h, img_c = img.shape
+    area_point = img_w // 2
+    # area_point = img_w * img_h
+
     # Add the patch to the axes
     # ax.add_patch(display_grid(ax, x_points, y_points, special_point))
-    display_grid(ax, x_points, y_points, special_point)
+    display_grid(ax, x_points, y_points, special_point, area_point)
 
     return ax
 
 
-def display_grid(ax, x_points, y_points, special_point=None):
+def display_grid(ax, x_points, y_points, special_point=None, area_point=128):
     # plot grid
     for x in x_points:
         for y in y_points:
-            ax.scatter(x, y, color="w", marker='+')
+            ax.scatter(x, y, color="w", marker='+', s=area_point)
 
     # plot a special point we want to emphasize on the grid
     if special_point:
         x, y = special_point
-        ax.scatter(x, y, color="red", marker='+')
+        ax.scatter(x, y, color="red", marker='+', s=area_point*2)
 
     return ax

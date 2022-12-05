@@ -7,10 +7,11 @@ assert pathmagic
 
 
 class DetectorHead(nn.Module):
-    def __init__(self, fmap, last_fmapout, num_cls, fts):
+    def __init__(self, fmap, last_fmapout, num_anchors, num_cls, fts):
         super().__init__()
 
         self.fmap = fmap
+        self.num_anchors = num_anchors
         self.num_cls = num_cls
         self.fts = fts
         self.last_fmapout = last_fmapout
@@ -18,68 +19,35 @@ class DetectorHead(nn.Module):
         self.classifier_head = self.build_classifier()
         self.bbox_head = self.build_bbox_predictor()
 
-
     def build_classifier(self):
         clf = nn.ModuleList()
 
-        # Check feature map
-        if (self.fmap // 2) > self.last_fmapout:
+        # Reduce flatten fts to half (pooling size reduction)
+        flatten_fts = self.fts * self.fmap ** 2
 
-            # Reduce flatten fts to half (pooling size reduction)
-            flatten_fts = (self.fts * (self.fmap // 2) ** 2)
-
-            # Create list of operations for classifier
-            clf += [
-                EffConv(self.fts, self.fts),
-                nn.BatchNorm2d(self.fts),
-                nn.LeakyReLU(),
-                nn.AvgPool2d(kernel_size=(2, 2)),
-                nn.Linear(flatten_fts, self.num_cls)
-            ]
-
-        else:
-            # Calculate flatten fts
-            flatten_fts = (self.fts * self.fmap ** 2)
-
-            # Create list of operations for classifier
-            clf += [
-                EffConv(self.fts, self.fts),
-                nn.BatchNorm2d(self.fts),
-                nn.LeakyReLU(),
-                nn.Linear(flatten_fts, self.num_cls)
-            ]
+        # Create list of operations for classifier
+        clf += [
+            EffConv(self.fts, self.fts),
+            nn.BatchNorm2d(self.fts),
+            nn.LeakyReLU(),
+            nn.Linear(flatten_fts, self.num_cls)
+        ]
 
         return clf
 
     def build_bbox_predictor(self):
         bbox_pred = nn.ModuleList()
 
-        # Check feature map
-        if (self.fmap // 2) > self.last_fmapout:
+        # Reduce flatten fts to half (pooling size reduction)
+        flatten_fts = self.fts * self.fmap ** 2
 
-            # Reduce flatten fts to half (pooling size reduction)
-            flatten_fts = (self.fts * (self.fmap // 2) ** 2)
-
-            # Create list of operations for bbox predictor
-            bbox_pred += [
-                EffConv(self.fts, self.fts),
-                nn.BatchNorm2d(self.fts),
-                nn.LeakyReLU(),
-                nn.AvgPool2d(kernel_size=(2, 2)),
-                nn.Linear(flatten_fts, 4)
-            ]
-
-        else:
-            # Calculate flatten fts
-            flatten_fts = (self.fts * self.fmap ** 2)
-
-            # Create list of operations for bbox predictor
-            bbox_pred += [
-                EffConv(self.fts, self.fts),
-                nn.BatchNorm2d(self.fts),
-                nn.LeakyReLU(),
-                nn.Linear(flatten_fts, 4)
-            ]
+        # Create list of operations for bbox predictor
+        bbox_pred += [
+            EffConv(self.fts, self.fts),
+            nn.BatchNorm2d(self.fts),
+            nn.LeakyReLU(),
+            nn.Linear(flatten_fts, self.num_anchors * 4)
+        ]
 
         return bbox_pred
 
@@ -104,7 +72,6 @@ class DetectorHead(nn.Module):
                 x = layer(x)
 
         return x
-
 
     def forward(self, x):
 

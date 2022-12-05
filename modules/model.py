@@ -56,29 +56,29 @@ class RetDet(nn.Module):
 
 ### Test Model ###
 
-import torch
-from config import cfg
-
-# Set detector mode
-cfg.MODEL.DETECTOR_MODE = True
-
-# Build model
-model = RetDet(cfg)
-
-# Send model to device
-model = model.to("cuda")
-
-# Creating dummy data
-dummy_x = torch.rand(size=(16, 3, cfg.DATASET.IMAGE_SIZE, cfg.DATASET.IMAGE_SIZE))
-
-# Send data to device
-dummy_x = dummy_x.to("cuda")
-
-# Set model in inference mode
-model.eval()
-
-# Inference
-output = model(dummy_x)
-
-print(len(output[0]))
+# import torch
+# from config import cfg
+#
+# # Set detector mode
+# cfg.MODEL.DETECTOR_MODE = True
+#
+# # Build model
+# model = RetDet(cfg)
+#
+# # Send model to device
+# model = model.to("cuda")
+#
+# # Creating dummy data
+# dummy_x = torch.rand(size=(16, 3, cfg.DATASET.IMAGE_SIZE, cfg.DATASET.IMAGE_SIZE))
+#
+# # Send data to device
+# dummy_x = dummy_x.to("cuda")
+#
+# # Set model in inference mode
+# model.eval()
+#
+# # Inference
+# output = model(dummy_x)
+#
+# print(len(output[0]))
 # print(output.shape)

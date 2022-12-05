@@ -94,6 +94,11 @@ _C.DATASET.BATCH_SIZE = 32
 _C.DATASET.NUM_WORKERS = 4
 _C.DATASET.VALID_SIZE = 0.3
 
+# Anchors configuration
+_C.ANCHORS = CN()
+
+_C.ANCHORS.RATIOS = [1, 1.5, 2, 2.5]
+
 # General model configuration
 _C.MODEL = CN()
 

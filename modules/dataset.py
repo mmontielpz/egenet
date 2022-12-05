@@ -80,7 +80,7 @@ class TSDataset(Dataset):
 
         return img, label
 
-    def get_bbox_area(self, bbox):
+    def get_bbox_data(self, bbox):
 
         # Getting bbox width (x2 - x1)
         width = bbox[2] - bbox[0]
@@ -89,14 +89,17 @@ class TSDataset(Dataset):
         height = bbox[3] - bbox[1]
 
         # Compute bbox area
-        return int(round(width * height))
+        return int(round(width * height)), int(round(width)), \
+            int(round(height))
 
-    def get_areas(self):
+    def get_bbox_stats(self):
 
         # Get len of data
         tot_data = self.annotations.shape[0]
 
         areas = []
+        widths = []
+        heights = []
 
         # Get each data
         for idx in range(tot_data):
@@ -108,20 +111,41 @@ class TSDataset(Dataset):
             bbox = bbox.tolist()
 
             # Getting bbox area
-            area = self.get_bbox_area(bbox)
+            area, width, height = self.get_bbox_data(bbox)
 
             # Adding areas
             areas.append(area)
+            widths.append(width)
+            heights.append(height)
 
         # Convert areas list to np array
         areas = np.array(areas)
+        widths = np.array(widths)
+        heights = np.array(heights)
 
         # Get min, mean, max areas
         min_area = areas.min()
         mean_area = int(round(areas.mean()))
         max_area = areas.max()
 
-        return min_area, mean_area, max_area
+        # Get min and max both width and height values
+        min_width = widths.min()
+        max_width = widths.max()
+
+        min_height = heights.min()
+        max_height = heights.max()
+
+        bbox_stats = {
+            "min_area": min_area,
+            "mean_area": mean_area,
+            "max_area": max_area,
+            "min_width": min_width,
+            "max_width": max_width,
+            "min_height": min_height,
+            "max_height": max_height
+        }
+
+        return bbox_stats
 
     def get_data(self, idx_type, idx):
 
