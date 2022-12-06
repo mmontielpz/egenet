@@ -78,7 +78,7 @@ def get_arch_cfg(img_size, num_anchors, last_fmap_out, min_fts,
 
         # Add block to dictionary
         arch.append([feature_map, anchors_per_fmap,
-                     exp_ratio, stride, in_ch, out_ch])
+                     min_fts, exp_ratio, stride, in_ch, out_ch])
 
         # Update new in channels/ input features
         in_ch = out_ch
@@ -120,8 +120,8 @@ _C.MODEL.MAX_FEATURES = 512
 _C.MODEL.MIN_FEATURES_RATIO = 4
 _C.MODEL.MIN_FEATURES = _C.MODEL.MAX_FEATURES // _C.MODEL.MIN_FEATURES_RATIO
 _C.MODEL.FIRST_DET_BLOCK = 4
-_C.MODEL.FE_FMAPOUT = 1
-_C.MODEL.CLF_FMAPOUT = 1
+_C.MODEL.FE_FMAPOUT = 7
+_C.MODEL.CLF_FMAPOUT = 2
 _C.MODEL.BACKBONE_NAME = "nca"
 _C.MODEL.DETECTOR_NAME = "reg"
 _C.MODEL.BACKBONE_MODE = True

@@ -95,7 +95,7 @@ def get_sample(data, idx, task_type, show=True):
     return x, y
 
 
-def get_random_samples(dataset_name, data, n_samples):
+def get_random_samples(dataset_name, data, n_samples, task_type):
 
     # Get random list of idxs
     random_idxs = random.sample(range(0, len(data)), n_samples)
@@ -105,13 +105,16 @@ def get_random_samples(dataset_name, data, n_samples):
     for idx in random_idxs:
 
         # Get sample
-        x, y = get_sample(data, idx)
+        x, y = get_sample(data, idx, task_type)
 
         # Check if y label is similar to
         while y in plotted_classes:
             rand_idx = random.randint(0, len(data))
 
-            x, y = get_sample(data, rand_idx)
+            x, y = get_sample(data, rand_idx, task_type)
+
+        # Getting y item
+        y = y.item()
 
         # Add y to plotted class
         plotted_classes.append(y)
@@ -259,12 +262,9 @@ def load_dataloaders(dataset, cfg):
 def load_ckp(ckp_cfg, mode):
 
     # getting all stuff
+    model_ckp = ckp_cfg["model_ckp"]
     model = ckp_cfg["model"]
     optimizer = ckp_cfg["optimizer"]
-    cfg = ckp_cfg["cfg"]
-
-    # Getting model path
-    train_path = get_path('train')
 
     # Train mode
     if mode:
@@ -272,11 +272,7 @@ def load_ckp(ckp_cfg, mode):
         for param in model.parameters():
             param.requires_grad = True
 
-        # Getting model path
-        train_path = get_path('train')
-
         # Loading model checkpoint
-        model_ckp = train_path + cfg.MODEL.BACKBONE_NAME + ".pth"
         model_ckp = torch.load(model_ckp, map_location="cpu")
 
         # Loading class to idx
@@ -300,11 +296,7 @@ def load_ckp(ckp_cfg, mode):
         for param in model.parameters():
             param.requires_grad = False
 
-        # Getting model path
-        train_path = get_path('train')
-
         # Loading model checkpoint
-        model_ckp = train_path + cfg.MODEL.BACKBONE_NAME + ".pth"
         model_ckp = torch.load(model_ckp, map_location="cpu")
 
         # Loading class to idx
@@ -323,7 +315,7 @@ def build_loss(cfg):
     if cfg.SOLVER.LOSS_FN.lower() == 'cross':
         loss_fn = nn.CrossEntropyLoss()
     elif cfg.SOLVER.LOSS_FN.lower() == 'focal':
-        loss_fn = FocalLoss(num_classes=cfg.DATASET.NUM_CLASSES)
+        loss_fn = FocalLoss()
     else:
         raise ValueError(f"{cfg.SOLVER.LOSS_FN.lower()} don't found")
 

@@ -99,7 +99,7 @@ class NCA(nn.Module):
         while feature_map >= self.fe_last_fmap:
 
             # Get first block configuration
-            feature_map, min_fts, exp_ratio, stride, \
+            feature_map, _, min_fts, exp_ratio, stride, \
                 self.in_ch, out_ch = self.arch[self.num_block]
 
             # Adding a block

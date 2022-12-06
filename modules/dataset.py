@@ -179,9 +179,6 @@ class TSDataset(Dataset):
                 # Create bbox with pascal voc fmt (x1, y1, x2, y2)
                 label = [x1, y1, x2, y2, label]
 
-            else:
-                raise ValueError(f"{self.task_type.lower()} doesn't exist")
-
         elif idx_type.lower() == "name":
 
             # Map class name to class id
@@ -211,9 +208,6 @@ class TSDataset(Dataset):
 
                 # Create bbox with pascal voc fmt (x1, y1, x2, y2)
                 label = [x1, y1, x2, y2, label]
-
-            else:
-                raise ValueError(f"{self.task_type.lower()} doesn't exist")
 
         else:
             raise ValueError(f"Invalid {idx_type}")
