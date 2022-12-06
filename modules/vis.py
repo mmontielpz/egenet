@@ -232,15 +232,17 @@ def plot_curves(data, curve_type, fig_name, debug=True):
     plt.title('Train and Validation ' + title_)
     plt.legend(loc="upper right")
 
+    if fig_name:
+        # plt.savefig(fig_name, format='svg', dpi=300)
+        plt.savefig(fig_name, format='png', dpi=300)
+
     if debug:
         plt.show()
 
-    plt.draw()
-    plt.savefig(fig_name, format='svg', dpi=300)
     plt.close(fig)
 
 
-def plot_classification(sample, prediction):
+def plot_classification(sample, prediction, fig_name):
 
     # Sets up our plot
     plt.figure()
@@ -265,7 +267,21 @@ def plot_classification(sample, prediction):
     # Plot bar chart
     plt.subplot(2, 1, 2)
     sns.barplot(x=top_probs, y=top_classes, color=sns.color_palette()[0])
+
+    # Get figure
+    # fig = ax.get_figure()
+
+    title_ = title_.replace(" ", "")
+    title_ = title_.replace("/", "")
+
+    # Save img
+    if fig_name:
+        fig_name = str(fig_name )
+        plt.savefig(fig_name + "_" + title_ + "_classification.png", format='png', dpi=300)
+
     plt.show()
+    plt.close()
+
 
 
 def plot_pdf(data, column_name):
@@ -326,11 +342,13 @@ def plot_cm(cm, fig_name, debug=True):
     # ax.tick_params(axis="y", labelsize=12, width=8)
     # ax.tick_params(axis="x", labelsize=12, width=8)
 
+    if fig_name:
+        # plt.savefig(fig_name, format='svg', dpi=300)
+        plt.savefig(fig_name, format='png', dpi=300)
+
     if debug:
         plt.show()
 
-    plt.draw()
-    plt.savefig(fig_name, format='svg', dpi=300)
     plt.close()
 
 
@@ -353,13 +371,14 @@ def plot_class_roc_auc(tpr, fpr,  auc, fig_name, debug=True):
 
     plt.draw()
     if fig_name:
-        plt.savefig(fig_name, format='svg', dpi=300)
+        # plt.savefig(fig_name, format='svg', dpi=300)
+        plt.savefig(fig_name, format='png', dpi=300)
     plt.close()
 
 
-def plot_multiclass_roc_auc(num_classes, data, thresholds,
+def plot_multiclass_roc_auc(class_ids, data, thresholds,
                             fig_name, debug=True):
-    for class_id in range(num_classes):
+    for class_id in class_ids:
         roc_points, auc = compute_class_roc(class_id, data["gt"], data["pred"], data["prob"], thresholds)
         fprs = []
         tprs = []
@@ -384,11 +403,14 @@ def plot_multiclass_roc_auc(num_classes, data, thresholds,
     handles, labels = plt.gca().get_legend_handles_labels()
     by_label = dict(zip(labels, handles))
     plt.legend(by_label.values(), by_label.keys(), loc="lower right")
+
+    if fig_name:
+        # plt.savefig(fig_name, format='svg', dpi=96)
+        plt.savefig(fig_name, format='png', dpi=96)
+
     if debug:
         plt.show()
-    plt.draw()
-    if fig_name:
-        plt.savefig(fig_name, format='svg', dpi=96)
+
     plt.close()
 
 
