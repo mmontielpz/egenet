@@ -13,7 +13,7 @@ def build_backbone(cfg):
     if cfg.MODEL.BACKBONE_NAME.lower() == 'nca':
         model = NCA(cfg)
 
-    elif cfg.MODEL.BACKBONE.NAME.lower() == 'resnet18':
+    elif cfg.MODEL.BACKBONE_NAME.lower() == 'resnet18':
 
         model = models.resnet18(weights='DEFAULT')
 
@@ -29,7 +29,7 @@ def build_backbone(cfg):
                       cfg.MODEL.BACKBONE.NUM_CLASSES),
         )
 
-    elif cfg.MODEL.BACKBONE.NAME.lower() == 'resnet50':
+    elif cfg.MODEL.BACKBONE_NAME.lower() == 'resnet50':
 
         model = models.resnet50(weights='DEFAULT')
 
@@ -45,7 +45,7 @@ def build_backbone(cfg):
                       cfg.MODEL.BACKBONE.NUM_CLASSES),
         )
 
-    elif cfg.MODEL.BACKBONE.NAME.lower() == 'mobilenetv3':
+    elif cfg.MODEL.BACKBONE_NAME.lower() == 'mobilenetv3':
         model = models.mobilenet_v3_small(weights='DEFAULT')
 
         for name, param in model.named_parameters():
@@ -58,8 +58,22 @@ def build_backbone(cfg):
             nn.ReLU(),
             nn.Dropout(),
             nn.Linear(in_features=model.classifier[-1].in_features,
-                      out_features=cfg.MODEL.BACKBONE.NUM_CLASSES),
+                      out_features=cfg.DATASET.NUM_CLASSES),
         )
+
+    elif cfg.MODEL.BACKBONE_NAME.lower() == 'squeezenet':
+
+        model = models.squeezenet1_0(weights='DEFAULT')
+
+        # Freeze parameters
+        for name, param in model.named_parameters():
+            if("bn" not in name):
+                param.requires_grad = False
+
+        model.classifier._modules["1"] = nn.Conv2d(512,
+                                                   cfg.MODEL.NUM_CLASSES,
+                                                   kernel_size=(1, 1))
+        model.num_classes = cfg.MODEL.NUM_CLASSES
 
     else:
         raise ValueError(f"{cfg.MODEL.BACKBONE_NAME.lower()} doesn't exists")
