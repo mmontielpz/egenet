@@ -204,11 +204,13 @@ def plot_curves(data, curve_type, fig_name, debug=True):
         data_key = "losses"
         y_label = "Loss"
         title_ = "Losses"
+        loc_pos = 'upper right'
 
     elif curve_type.lower() == "f1score":
         data_key = "f1scores"
         y_label = "F1-score"
         title_ = "F1-scores"
+        loc_pos = 'lower right'
 
     train_curve = data["train_" + data_key]
     valid_curve = data["valid_" + data_key]
@@ -228,9 +230,9 @@ def plot_curves(data, curve_type, fig_name, debug=True):
 
     plt.grid(True)
     plt.xlabel('Epoch')
-    plt.ylabel('Loss/F1-score')
+    plt.ylabel(y_label)
     plt.title('Train and Validation ' + title_)
-    plt.legend(loc="upper right")
+    plt.legend(loc=loc_pos)
 
     if fig_name:
         # plt.savefig(fig_name, format='svg', dpi=300)
@@ -245,6 +247,7 @@ def plot_curves(data, curve_type, fig_name, debug=True):
 def plot_classification(sample, prediction, fig_name):
 
     # Sets up our plot
+    # plt.figure(figsize=(15, 10))
     plt.figure()
     ax = plt.subplot(2, 1, 1)
 
@@ -255,7 +258,7 @@ def plot_classification(sample, prediction, fig_name):
     img = np.array(img).astype(np.float32)
 
     # Plot img
-    plt.title(title_)
+    plt.title(title_, size=24)
     ax.imshow(img)
 
     # Get prediction info
@@ -327,18 +330,25 @@ def plot_hist_sets(sets):
 
 def plot_cm(cm, fig_name, debug=True):
 
+    sns.set(font_scale=1.5)
+
     # Create heatmap
     ax = sns.heatmap(
         cm,
         annot=True,
         cmap="Blues",
-        fmt="g",
+        # fmt="g",
+        fmt="d",
         square=True,
-        # annot_kws={"fontsize": 10, "fontweight": "normal", "fontfamily": "sans-serif"},
+        linewidths=0.5,
+        annot_kws={"fontsize": 12, "fontweight": "normal", "fontfamily": "sans-serif"}
+        # cbar_kws={'shrink': 8, 'extend': 'both'}
     )
     # ax.set_title('Confusion Matrix of Classical Model\n')
     ax.set_xlabel("Predicted Class")
     ax.set_ylabel("Actual Class")
+    ax.set_yticklabels(ax.get_yticklabels(), rotation=360)
+    ax.set_xticklabels(ax.get_xticklabels(), rotation=90)
     # ax.tick_params(axis="y", labelsize=12, width=8)
     # ax.tick_params(axis="x", labelsize=12, width=8)
 
