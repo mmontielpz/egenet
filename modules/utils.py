@@ -1,9 +1,11 @@
 import pathmagic
 
 import os
+import sys
 import torch
 import shutil
 import pathlib
+import logging
 import pickle
 import random
 import numpy as np
@@ -85,6 +87,17 @@ def get_num_classes(dataset_name):
         raise ValueError(f"{dataset_name} doesn't exists")
 
     return num_classes
+
+
+def _init_logger(logger_name):
+    logger = logging.getLogger(logger_name)
+    logger.setLevel(logging.INFO)
+    handler = logging.StreamHandler(sys.stderr)
+    handler.setLevel(logging.INFO)
+    formatter = logging.Formatter(
+           '%(asctime)-15s:%(levelname)s:%(module)s.py:%(message)s')
+    handler.setFormatter(formatter)
+    logger.addHandler(handler)
 
 
 def count_samples(dataset_name, data_frame):

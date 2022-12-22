@@ -111,13 +111,12 @@ def show_batch(n_samples, samples, ax=None):
     plt.show()
 
 
-def plot_class_dist(dataset_name, class_samples, bar_w=0.75, ax=None):
+def plot_class_dist(fig_name, dataset_name, class_samples, bar_w=0.75):
 
     if len(class_samples) == 0:
         raise ValueError("Empty class samples")
 
-    if not ax:
-        fig, ax = plt.subplots()
+    fig, ax = plt.subplots()
 
     fig_title = 'Total classes and samples'
     x_label = 'Classes'
@@ -140,8 +139,14 @@ def plot_class_dist(dataset_name, class_samples, bar_w=0.75, ax=None):
     ax.set_xticks(range(len(class_ids)))
     ax.set_xticklabels(class_names, rotation='vertical')
 
-    ax.plot()
-    plt.show()
+    if fig_name:
+        # plt.savefig(fig_name, format='svg', dpi=300)
+        plt.savefig(fig_name, format='png', dpi=300)
+
+    else:
+        plt.show()
+
+    plt.close(fig)
 
 
 def plot_minor_major_classes(dataset_name, samples, bar_w=0.75, ax=None):
