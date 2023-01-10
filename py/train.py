@@ -1,0 +1,167 @@
+'''
+Script to train model for Traffic Sign Dataset
+'''
+
+import pathmagic
+
+import os
+import gc
+import logging
+import argparse
+
+import torch
+import torch.cuda as cuda
+
+from config import (
+    cfg, map_gtsrb_class_by_id, map_lisa_class_by_id
+)
+
+from modules.backbone import build_backbone
+
+from modules.utils import (
+    pkl, _init_logger, get_path, get_num_classes,
+)
+
+from modules.mltools import (
+    load_dataset, load_dataloaders, build_loss, build_optimizer, training
+)
+
+
+# Ignore noqa pep8
+assert pathmagic
+
+
+def train(cfg, logger):
+
+    # Loading dataset
+    dataset = load_dataset(cfg)
+
+    # Loading dataloaders
+    dataloaders = load_dataloaders(dataset, cfg)
+    logger.info('Dataset red')
+
+    # Getting train path
+    train_path = get_path("train")
+
+    # Build model
+    model = build_backbone(cfg)
+    logger.info('Model built')
+
+    # Building loss fn and optimizer
+    loss_fn = build_loss(cfg)
+    optimizer = build_optimizer(cfg, model)
+    logger.info('Loss and optimizer built')
+
+    # Adding class to idx
+    if cfg.DATASET.NAME == 'lisaC':
+        model.class_id_to_name = map_lisa_class_by_id
+
+    elif cfg.DATASET.NAME == 'gtsrb':
+        model.class_id_to_name = map_gtsrb_class_by_id
+
+    else:
+        raise ValueError(f"{cfg.DATASET.NAME} dataset doesn't exists")
+
+    # Setting train parameters
+    params = {}
+
+    params["num_classes"] = cfg.DATASET.NUM_CLASSES
+    params["model_path"] = train_path
+    params["num_epochs"] = cfg.SOLVER.EPOCHS
+    params["dataloaders"] = dataloaders
+    params["model"] = model.to(cfg.MODEL.DEVICE)
+    params["optimizer"] = optimizer
+    params["device"] = cfg.MODEL.DEVICE
+    params["loss_fn"] = loss_fn
+
+    logger.info('Training set up')
+
+    # Model training
+    dict_losses = training(params)
+
+    out = {}
+    out["losses"] = dict_losses
+    out["model"] = model
+
+    return out
+
+
+def save_train_res(cfg, train_out, logger):
+
+    # Getting model and losses
+    model = train_out["model"]
+    dict_losses = train_out["losses"]
+    train_path = get_path('train')
+
+    model_name = cfg.DATASET.NAME.lower() + "_" + cfg.MODEL.BACKBONE_NAME + ".pth"
+    ckp_model = train_path + model_name
+
+    checkpoint = {
+        'arch': cfg.MODEL.BACKBONE_NAME,
+        'epoch': len(dict_losses["train_losses"]),
+        'valid_f1score': dict_losses["valid_f1scores"][-1],
+        'model_state_dict': model.state_dict(),
+        # 'loss_fn': loss_fn,
+        # 'optimizer_state_dict': optimizer.state_dict(),
+        'class_id_to_name': model.class_id_to_name
+    }
+
+    # Saving checkpoint
+    torch.save(checkpoint, ckp_model)
+    logger.info('Model saved')
+
+    # Saving losses
+    pkl_file = train_path + cfg.DATASET.NAME + "_train_losses.pkl"
+    pkl(pkl_file, dict_losses, mode=True)
+    logger.info('Losses saved')
+
+
+def main(args):
+
+    # Cleaning screen
+    os.system("clear")
+
+    # Create logger
+    _init_logger('train')
+    _logger = logging.getLogger('train')
+    _logger.info('Train started')
+
+    # Cleaning memory
+    gc.collect()
+    cuda.empty_cache()
+
+    # Dataset configuration
+    cfg.DATASET.NAME = args.dataset_name
+    cfg.DATASET.TASK = args.dataset_task
+    cfg.DATASET.NUM_CLASSES = get_num_classes(cfg.DATASET.NAME)
+
+    # Solver configuration
+    cfg.SOLVER.LOSS_FN = 'focal'
+    cfg.SOLVER.EPOCHS = args.num_epochs
+
+    # Model configuration
+    cfg.MODEL.BACKBONE_NAME = 'nca'
+    cfg.MODEL.BACKBONE_MODE = True
+
+    # Training
+    train_out = train(cfg, _logger)
+    _logger.info('Train finished')
+
+    # Saving results
+    save_train_res(cfg, train_out, _logger)
+    _logger.info('Results saved')
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+
+    parser.add_argument('--dataset_name', type=str, default='lisaC',
+                        help='Specify dataset name')
+    parser.add_argument('--dataset_task', type=str, default='C',
+                        help='Specify dataset type')
+    parser.add_argument('--num_epochs', type=int, default=25,
+                        help='Set the number of epochs')
+
+    args = parser.parse_args()
+
+    main(args)

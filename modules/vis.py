@@ -240,7 +240,6 @@ def plot_curves(data, curve_type, fig_name, debug=True):
     plt.legend(loc=loc_pos)
 
     if fig_name:
-        # plt.savefig(fig_name, format='svg', dpi=300)
         plt.savefig(fig_name, format='png', dpi=300)
 
     if debug:
@@ -333,32 +332,30 @@ def plot_hist_sets(sets):
     # plt.close(fig)
 
 
-def plot_cm(cm, fig_name, debug=True):
+def plot_cm(cm, fig_name, num_classes, debug=True):
 
-    sns.set(font_scale=1.5)
+    # Get font scale
+    scale_ratio = num_classes * 0.010
+    scale_ratio = round(scale_ratio, 2)
+
+    sns.set(font_scale=scale_ratio)
 
     # Create heatmap
     ax = sns.heatmap(
         cm,
         annot=True,
         cmap="Blues",
-        # fmt="g",
         fmt="d",
         square=True,
         linewidths=0.5,
-        annot_kws={"fontsize": 12, "fontweight": "normal", "fontfamily": "sans-serif"}
-        # cbar_kws={'shrink': 8, 'extend': 'both'}
+        annot_kws={"fontsize": 3.5, "fontweight": "normal", "fontfamily": "sans-serif"}
     )
-    # ax.set_title('Confusion Matrix of Classical Model\n')
     ax.set_xlabel("Predicted Class")
     ax.set_ylabel("Actual Class")
     ax.set_yticklabels(ax.get_yticklabels(), rotation=360)
     ax.set_xticklabels(ax.get_xticklabels(), rotation=90)
-    # ax.tick_params(axis="y", labelsize=12, width=8)
-    # ax.tick_params(axis="x", labelsize=12, width=8)
 
     if fig_name:
-        # plt.savefig(fig_name, format='svg', dpi=300)
         plt.savefig(fig_name, format='png', dpi=300)
 
     if debug:
@@ -391,22 +388,39 @@ def plot_class_roc_auc(tpr, fpr,  auc, fig_name, debug=True):
     plt.close()
 
 
-def plot_multiclass_roc_auc(class_ids, data, thresholds,
+def plot_multiclass_auc_roc(class_ids, data, thresholds,
                             fig_name, debug=True):
-    for class_id in class_ids:
-        roc_points, auc = compute_class_roc(class_id, data["gt"], data["pred"], data["prob"], thresholds)
+
+    colors = ["#f39c12", "#d35400", "#c0392b", "#16a085", "#27ae60"]
+    markers = ["o", "*", "+", "x", "."]
+
+    for i in range(len(class_ids)):
+
+        # Getting class id and marker
+        class_id = class_ids[i]
+        marker_shape = markers[i]
+        marker_color = colors[i]
+
+        roc_points, auc = compute_class_roc(class_id,
+                                            data["gt"],
+                                            data["pred"],
+                                            data["prob"],
+                                            thresholds)
         fprs = []
         tprs = []
+
         for roc_point in roc_points:
             fpr, tpr = roc_point
             fprs.append(fpr)
             tprs.append(tpr)
+
         legend_ = str(class_id) + " vs Rest (AUC=%0.4f)" % (auc)
         plt.plot(
             fprs,
             tprs,
-            marker='o',
+            marker=marker_shape,
             markersize=4,
+            color=marker_color,
             clip_on=False,
             label=legend_
         )
@@ -420,8 +434,7 @@ def plot_multiclass_roc_auc(class_ids, data, thresholds,
     plt.legend(by_label.values(), by_label.keys(), loc="lower right")
 
     if fig_name:
-        # plt.savefig(fig_name, format='svg', dpi=96)
-        plt.savefig(fig_name, format='png', dpi=96)
+        plt.savefig(fig_name, format='png', dpi=300)
 
     if debug:
         plt.show()

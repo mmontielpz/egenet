@@ -50,7 +50,7 @@ def get_data_info(csv_file, data):
         [[num_classes, num_samples]], columns=col_names), ignore_index=True)
 
     # Write to csv file
-    data_info.to_csv(csv_file)
+    data_info.to_csv(csv_file, index=False)
 
 
 def main(args):
@@ -80,6 +80,16 @@ def main(args):
     fig_name = get_path('results') + dataset_name + "_class_dist.png"
 
     # Setting plot configuration
+
+    if dataset_name == 'lisaC':
+        fig_size = [8, 18]
+
+    elif dataset_name == 'gtsrb':
+        fig_size = [8, 34]
+
+    else:
+        raise ValueError(f"The {dataset_name} datasetname doesn't exists")
+
     plot_cfg = {
         "font.family": "sans-serif",
         "font.weight": "normal",
@@ -91,7 +101,7 @@ def main(args):
         "legend.fontsize": 12,
         "legend.title_fontsize": 12,
         "text.usetex": True,
-        "figure.figsize": [8, 8],
+        "figure.figsize": fig_size,
         "figure.dpi": 300,
     }
 

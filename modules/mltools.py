@@ -22,7 +22,8 @@ from modules.dataset import TSDataset
 from modules.metrics import CMetrics
 
 from modules.utils import (
-    get_path, one_hot_batch
+    get_path, one_hot_batch,
+    get_major_minor_classes, count_samples
 )
 
 from modules.aug import (
@@ -153,6 +154,26 @@ def get_specific_sample(dataset_name, class_name, data):
     return img, label
 
 
+def topk_samples(cfg, topk=5):
+
+    # Getting dataset path
+    data_path = get_path("data")
+    dataset_path = data_path + cfg.DATASET.NAME + "/"
+    csv_file = dataset_path + "gt_dataset.csv"
+
+    # Reading csv file
+    df_dataset = pd.read_csv(csv_file, sep=";", engine="python")
+
+    # Getting samples by class
+    class_samples = count_samples(cfg.DATASET.NAME, df_dataset)
+
+    # Getting topk samples
+    minor_samples, major_samples = get_major_minor_classes(class_samples,
+                                                           topk)
+
+    return minor_samples, major_samples
+
+
 def inv_norm(tensor):
     mean = (0.485, 0.456, 0.406)
     std = (0.229, 0.224, 0.225)
@@ -264,10 +285,10 @@ def load_ckp(ckp_cfg, mode):
     # getting all stuff
     model_ckp = ckp_cfg["model_ckp"]
     model = ckp_cfg["model"]
-    optimizer = ckp_cfg["optimizer"]
 
     # Train mode
     if mode:
+
         # Freeze parameters
         for param in model.parameters():
             param.requires_grad = True
@@ -284,6 +305,7 @@ def load_ckp(ckp_cfg, mode):
         model.train()
 
         # Getting optimizer state
+        optimizer = ckp_cfg["optimizer"]
         optimizer.load_state_dict(model_ckp["optimizer_state_dict"])
 
         # Getting loss function
@@ -292,6 +314,7 @@ def load_ckp(ckp_cfg, mode):
         return model, optimizer, loss_fn
 
     else:
+
         # Freeze parameters
         for param in model.parameters():
             param.requires_grad = False
@@ -431,6 +454,8 @@ def one_epoch(params, mode):
 
             # Send data to cuda
             x, y = x.to(device), y.to(device)
+
+            # TODO: Check/Fix
 
             # Prediction
             outputs = model(x)
@@ -784,24 +809,35 @@ def compute_fpr(fp, tn):
 
 def compute_class_roc(class_id, gt, preds, probs_preds, thresholds):
     roc_points = []
+
+    fprs = []
+    tprs = []
+
     for th in thresholds:
         tp, fp, tn, fn = compute_class_observations(class_id, gt, preds, probs_preds, th)
 
         tpr = compute_tpr(tp, fn)
         fpr = compute_fpr(fp, tn)
 
+        fprs.append(fpr)
+        tprs.append(tpr)
+
         roc_points.append([fpr, tpr])
 
-    fprs = []
-    tprs = []
+    # fprs = []
+    # tprs = []
 
-    for i in range(len(roc_points)-1):
-        point1 = roc_points[i]
-        point2 = roc_points[i+1]
+    # for i in range(len(roc_points)-1):
+    #     point1 = roc_points[i]
+    #     point2 = roc_points[i+1]
 
-        tprs.append([point1[0], point2[0]])
-        fprs.append([point1[1], point2[1]])
-    auc = sum(np.trapz(tprs, fprs)) + 1
+    #     tprs.append([point1[0], point2[0]])
+    #     fprs.append([point1[1], point2[1]])
+
+    # Computing area under the curve (auc)
+
+    # auc = sum(np.trapz(tprs, fprs, dx=0.05)) + 1
+    auc = -1 * np.trapz(tprs, fprs)
 
     return roc_points, auc
 
