@@ -129,7 +129,7 @@ def get_results(cfg, logger):
     manual_tp, manual_fp, manual_tn, manual_fn = \
         compute_class_observations(minor_class_id, test_metrics.gt_values,
                                    test_metrics.pred_values,
-                                   test_metrics.prob_values, 0.5)
+                                   test_metrics.prob_values, 0.4)
 
     print(f'manual [TP] = {manual_tp}')
     print(f'manual [FP] = {manual_fp}')

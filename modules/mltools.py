@@ -455,26 +455,29 @@ def one_epoch(params, mode):
             # Send data to cuda
             x, y = x.to(device), y.to(device)
 
-            # TODO: Check/Fix
-
             # Prediction
-            outputs = model(x)
+            y_pred = model(x)
 
-            # Get probabilities
-            probs = model_probs(outputs)
+            if isinstance(loss_fn, type(FocalLoss())):
 
-            # Make targets to one-hot encoder
-            target = one_hot_batch(y.unsqueeze(1), num_classes=num_classes).float()
+                # Applying one-hot encoder
+                target = one_hot_batch(y.unsqueeze(1),
+                                       num_classes=num_classes).float()
 
-            # Compute loss
-            loss = loss_fn(probs, target)
+                # Compute loss
+                loss = loss_fn(y_pred, target)
+
+            else:
+
+                # Compute loss
+                loss = loss_fn(y_pred, y)
 
             # Backward
             loss.backward()
             optimizer.step()
 
             # Add batch samples to metrics object
-            metrics.add_samples(outputs, y)
+            metrics.add_samples(y_pred, y)
 
             # Getting batch loss
             batch_loss += loss.item() * x.size(0)
@@ -534,19 +537,23 @@ def one_epoch(params, mode):
             with torch.no_grad():
 
                 # Prediction
-                outputs = model(x)
+                y_pred = model(x)
 
-                # Get probabilities
-                probs = model_probs(outputs)
+                if isinstance(loss_fn, type(FocalLoss())):
 
-                # Make targets to one-hot encoder
-                target = one_hot_batch(y.unsqueeze(1), num_classes=num_classes).float()
+                    # Applying one-hot encoder
+                    target = one_hot_batch(y.unsqueeze(1),
+                                        num_classes=num_classes).float()
 
-                # Compute loss
-                loss = loss_fn(probs, target)
+                    # Compute loss
+                    loss = loss_fn(y_pred, target)
+
+                else:
+                    # Compute loss
+                    loss = loss_fn(y_pred, y)
 
                 # Add batch samples to metrics object
-                metrics.add_samples(outputs, y)
+                metrics.add_samples(y_pred, y)
 
                 # Getting batch loss
                 batch_loss += loss.item() * x.size(0)
