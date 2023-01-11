@@ -159,7 +159,7 @@ def topk_samples(cfg, topk=5):
     # Getting dataset path
     data_path = get_path("data")
     dataset_path = data_path + cfg.DATASET.NAME + "/"
-    csv_file = dataset_path + "gt_dataset.csv"
+    csv_file = dataset_path + "gt_test.csv"
 
     # Reading csv file
     df_dataset = pd.read_csv(csv_file, sep=";", engine="python")

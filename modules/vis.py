@@ -364,10 +364,10 @@ def plot_cm(cm, fig_name, num_classes, debug=True):
     plt.close()
 
 
-def plot_class_roc_auc(tpr, fpr,  auc, fig_name, debug=True):
+def plot_class_auc_roc(tprs, fprs, auc, fig_name, debug=True):
 
-    # plt.plot(tpr, fpr, linestyle='--', marker='o', color='darkorange', lw = 2, label='ROC curve', clip_on=False)
-    plt.plot(tpr, fpr, linestyle='--', marker='o', color='darkorange', lw = 2, clip_on=False)
+    plt.plot(tprs, fprs, linestyle='--', marker='*', color='darkorange',
+             lw=2, clip_on=False)
 
     plt.plot([0, 1], [0, 1], color='navy', linestyle='--', label=None)
     plt.xlim([-0.05, 1.05])
@@ -375,16 +375,14 @@ def plot_class_roc_auc(tpr, fpr,  auc, fig_name, debug=True):
 
     plt.xlabel('False Positive Rate')
     plt.ylabel('True Positive Rate')
-    plt.title('AUROC curve, AUC=%.4f' % auc)
-    # plt.legend(loc="lower right")
+    plt.title('AUROC curc, AUC=%.4f' % auc)
+
+    if fig_name:
+        plt.savefig(fig_name, format='png', dpi=300)
 
     if debug:
         plt.show()
 
-    plt.draw()
-    if fig_name:
-        # plt.savefig(fig_name, format='svg', dpi=300)
-        plt.savefig(fig_name, format='png', dpi=300)
     plt.close()
 
 

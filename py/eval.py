@@ -23,7 +23,8 @@ from modules.mltools import (
 )
 
 from modules.vis import (
-    plot_config, plot_curves, plot_cm, plot_multiclass_auc_roc
+    plot_config, plot_curves, plot_cm, plot_multiclass_auc_roc,
+   plot_class_auc_roc,
 )
 
 # Ignore noqa pep8
@@ -107,49 +108,62 @@ def get_results(cfg, logger):
     # major_class_ids = list(major_samples.keys())
 
     # TODO: Debugging
-    test_metrics.get_cm_cases()
+    # test_metrics.get_cm_cases()
 
     # Getting the first minor class id
-    print(minor_samples)
-    minor_class_id = minor_class_ids[0]
-    minor_class_samples = minor_samples[minor_class_id]
+    # print(minor_samples)
+    # minor_class_id = minor_class_ids[0]
+    # minor_class_samples = minor_samples[minor_class_id]
 
-    print(f'minor class id [{minor_class_id}]')
-    print(f'minor class num samples [{minor_class_samples}]')
+    # print(f'minor class id [{minor_class_id}]')
+    # print(f'minor class num samples [{minor_class_samples}]')
 
-    # Confusion matrix tp, fp, tn, fn
-    cm_tp = test_metrics.get_class_tp(minor_class_id)
-    cm_fp = test_metrics.get_class_fp(minor_class_id)
-    cm_tn = test_metrics.get_class_tn(minor_class_id)
-    cm_fn = test_metrics.get_class_fn(minor_class_id)
+    # # Confusion matrix tp, fp, tn, fn
+    # cm_tp = test_metrics.get_class_tp(minor_class_id)
+    # cm_fp = test_metrics.get_class_fp(minor_class_id)
+    # cm_tn = test_metrics.get_class_tn(minor_class_id)
+    # cm_fn = test_metrics.get_class_fn(minor_class_id)
 
-    print(f'confusion matrix [TP] = {cm_tp}')
-    print(f'confusion matrix [FP] = {cm_fp}')
-    print(f'confusion matrix [TN] = {cm_tn}')
-    print(f'confusion matrix [FN] = {cm_fn}')
+    # print(f'confusion matrix [TP] = {cm_tp}')
+    # print(f'confusion matrix [FP] = {cm_fp}')
+    # print(f'confusion matrix [TN] = {cm_tn}')
+    # print(f'confusion matrix [FN] = {cm_fn}')
 
     # Computing observations manually
-    manual_tp, manual_fp, manual_tn, manual_fn = \
-        compute_class_observations(minor_class_id, test_metrics.gt_values,
-                                   test_metrics.pred_values,
-                                   test_metrics.prob_values, 0.4)
+    # manual_tp, manual_fp, manual_tn, manual_fn = \
+    #     compute_class_observations(minor_class_id, test_metrics.gt_values,
+    #                                test_metrics.pred_values,
+    #                                test_metrics.prob_values, 0.5)
 
-    print(f'manual [TP] = {manual_tp}')
-    print(f'manual [FP] = {manual_fp}')
-    print(f'manual [TN] = {manual_tn}')
-    print(f'manual [FN] = {manual_fn}')
+    # print(f'manual [TP] = {manual_tp}')
+    # print(f'manual [FP] = {manual_fp}')
+    # print(f'manual [TN] = {manual_tn}')
+    # print(f'manual [FN] = {manual_fn}')
+
+    ### DEBUGGING
+
+    # Selecting random minor class
+
+# minor_class_id = minor_class_ids[0]
+    # minor_class_samples = minor_samples[minor_class_id]
+
+
+
+
+
+   plot_class_auc_roc(tprs, fprs, auc, fig_name, debug=False)
 
     # Create vector of thresholds
-    thresholds = np.arange(0.0, 1.05, 0.05)
+    # thresholds = np.arange(0.0, 1.05, 0.05)
 
-    data = {}
-    data["gt"] = test_metrics.gt_values
-    data["pred"] = test_metrics.pred_values
-    data["prob"] = test_metrics.prob_values
+    # data = {}
+    # data["gt"] = test_metrics.gt_values
+    # data["pred"] = test_metrics.pred_values
+    # data["prob"] = test_metrics.prob_values
 
-    svg_file = res_path + cfg.DATASET.NAME + "_minor_multiclass_auroc.png"
-    plot_multiclass_auc_roc(minor_class_ids, data, thresholds,
-                            svg_file, debug=False)
+    # svg_file = res_path + cfg.DATASET.NAME + "_minor_multiclass_auroc.png"
+    # plot_multiclass_auc_roc(minor_class_ids, data, thresholds,
+    #                         svg_file, debug=False)
 
 
 def main(args):

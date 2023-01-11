@@ -89,11 +89,19 @@ def save_data_info(dataset_name, data):
               train_samples, valid_samples, test_samples]],
             columns=col_names), ignore_index=True)
 
-    # Getting samples by class for validation and test
+    # Getting samples by class for the dataset, validation and test sets
+    dataset_samples = count_samples(dataset_name, data_dataset)
+    train_samples = count_samples(dataset_name, data_train)
     valid_samples = count_samples(dataset_name, data_valid)
     test_samples = count_samples(dataset_name, data_test)
 
     # Convert all key-value pairs of dict to list of tuples
+    dataset_samples = list(dataset_samples.items())
+    dataset_samples = [list(e) for e in dataset_samples]
+
+    train_samples = list(train_samples.items())
+    train_samples = [list(e) for e in train_samples]
+
     valid_samples = list(valid_samples.items())
     valid_samples = [list(e) for e in valid_samples]
 
@@ -104,10 +112,18 @@ def save_data_info(dataset_name, data):
     col_names = ['class_id', 'samples']
 
     # Create dataframes
+    dataset_info = pd.DataFrame(columns=col_names)
+    train_info = pd.DataFrame(columns=col_names)
     valid_info = pd.DataFrame(columns=col_names)
     test_info = pd.DataFrame(columns=col_names)
 
     # Saving data to dataframe
+    dataset_info = dataset_info.append(
+        pd.DataFrame(dataset_samples, columns=col_names), ignore_index=True)
+
+    train_info = train_info.append(
+        pd.DataFrame(train_samples, columns=col_names), ignore_index=True)
+
     valid_info = valid_info.append(
         pd.DataFrame(valid_samples, columns=col_names), ignore_index=True)
 
@@ -117,6 +133,12 @@ def save_data_info(dataset_name, data):
     # Write to csv files
     csv_file = get_path('results') + dataset_name + "_data_info.csv"
     data_info.to_csv(csv_file, index=False)
+
+    csv_file = get_path('results') + dataset_name + "_dataset_info.csv"
+    dataset_info.to_csv(csv_file, index=False)
+
+    csv_file = get_path('results') + dataset_name + "_train_info.csv"
+    train_info.to_csv(csv_file, index=False)
 
     csv_file = get_path('results') + dataset_name + "_valid_info.csv"
     valid_info.to_csv(csv_file, index=False)
