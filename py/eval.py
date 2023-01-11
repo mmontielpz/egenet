@@ -110,9 +110,12 @@ def get_results(cfg, logger):
     test_metrics.get_cm_cases()
 
     # Getting the first minor class id
+    print(minor_samples)
     minor_class_id = minor_class_ids[0]
+    minor_class_samples = minor_samples[minor_class_id]
 
     print(f'minor class id [{minor_class_id}]')
+    print(f'minor class num samples [{minor_class_samples}]')
 
     # Confusion matrix tp, fp, tn, fn
     cm_tp = test_metrics.get_class_tp(minor_class_id)

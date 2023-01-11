@@ -111,6 +111,7 @@ def count_samples(dataset_name, data_frame):
     max_class_id = data_frame["label"].max()
 
     classes = {}
+
     # Count samples by class
     for class_id in range(min_class_id, max_class_id+1):
 

@@ -29,28 +29,100 @@ def read_data(dataset_name):
 
     # Create csv file name
     csv_dataset = dataset_path + "gt_dataset.csv"
+    csv_train = dataset_path + "gt_train.csv"
+    csv_valid = dataset_path + "gt_valid.csv"
+    csv_test = dataset_path + "gt_test.csv"
 
     # Reading data as data frame
-    data = pd.read_csv(csv_dataset, sep=";", engine="python")
+    df_dataset = pd.read_csv(csv_dataset, sep=";", engine="python")
+    df_train = pd.read_csv(csv_train, sep=";", engine="python")
+    df_valid = pd.read_csv(csv_valid, sep=";", engine="python")
+    df_test = pd.read_csv(csv_test, sep=";", engine="python")
+
+    data = {}
+    data["dataset"] = df_dataset
+    data["train"] = df_train
+    data["valid"] = df_valid
+    data["test"] = df_test
 
     return data
 
 
-def get_data_info(csv_file, data):
+def get_data_info(data):
 
     # Get total classes and tot samples
     num_classes = len(data['label'].unique())
     num_samples = len(data.index)
 
+    return num_classes, num_samples
+
+
+def save_data_info(dataset_name, data):
+
+    # Extracting data
+    data_dataset = data["dataset"]
+    data_train = data["train"]
+    data_valid = data["valid"]
+    data_test = data["test"]
+
+    # Dataset info
+    dataset_classes, dataset_samples = get_data_info(data_dataset)
+
+    # Train info
+    train_classes, train_samples = get_data_info(data_train)
+
+    # Valid info
+    valid_classes, valid_samples = get_data_info(data_valid)
+
+    # Test info
+    test_classes, test_samples = get_data_info(data_test)
+
     # Create data frame
-    col_names = ['classes', 'samples']
+    col_names = ['dataset_classes', 'dataset_samples',
+                 'train_samples', 'valid_samples', 'test_samples']
+
     data_info = pd.DataFrame(columns=col_names)
 
-    data_info = data_info.append(pd.DataFrame(
-        [[num_classes, num_samples]], columns=col_names), ignore_index=True)
+    data_info = data_info.append(
+        pd.DataFrame(
+            [[dataset_classes, dataset_samples,
+              train_samples, valid_samples, test_samples]],
+            columns=col_names), ignore_index=True)
 
-    # Write to csv file
+    # Getting samples by class for validation and test
+    valid_samples = count_samples(dataset_name, data_valid)
+    test_samples = count_samples(dataset_name, data_test)
+
+    # Convert all key-value pairs of dict to list of tuples
+    valid_samples = list(valid_samples.items())
+    valid_samples = [list(e) for e in valid_samples]
+
+    test_samples = list(test_samples.items())
+    test_samples = [list(e) for e in test_samples]
+
+    # Create data frames
+    col_names = ['class_id', 'samples']
+
+    # Create dataframes
+    valid_info = pd.DataFrame(columns=col_names)
+    test_info = pd.DataFrame(columns=col_names)
+
+    # Saving data to dataframe
+    valid_info = valid_info.append(
+        pd.DataFrame(valid_samples, columns=col_names), ignore_index=True)
+
+    test_info = test_info.append(
+        pd.DataFrame(test_samples, columns=col_names), ignore_index=True)
+
+    # Write to csv files
+    csv_file = get_path('results') + dataset_name + "_data_info.csv"
     data_info.to_csv(csv_file, index=False)
+
+    csv_file = get_path('results') + dataset_name + "_valid_info.csv"
+    valid_info.to_csv(csv_file, index=False)
+
+    csv_file = get_path('results') + dataset_name + "_test_info.csv"
+    test_info.to_csv(csv_file, index=False)
 
 
 def main(args):
@@ -68,19 +140,17 @@ def main(args):
     data = read_data(dataset_name)
     _logger.info('Dataset readed')
 
-    # Get data info
-    csv_file = get_path('results') + dataset_name + "_data_info.csv"
-    get_data_info(csv_file, data)
+    # Get and save data info
+    save_data_info(dataset_name, data)
 
     # Get samples by class
-    class_samples = count_samples(dataset_name, data)
+    class_samples = count_samples(dataset_name, data["dataset"])
     _logger.info('Count samples by class')
 
     # Plot classes distribution
     fig_name = get_path('results') + dataset_name + "_class_dist.png"
 
     # Setting plot configuration
-
     if dataset_name == 'lisaC':
         fig_size = [8, 18]
 
