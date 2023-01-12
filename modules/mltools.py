@@ -431,7 +431,7 @@ def one_epoch(params, mode):
 
     # Get classes names
     class_names = list(model.class_id_to_name.values())
-    class_num = len(class_names)
+    # class_num = len(class_names)
 
     # Metrics lists
     class_f1scores = []
@@ -486,7 +486,7 @@ def one_epoch(params, mode):
         metrics.get_cm_cases()
 
         # Computing precision, recall, and f1-score per class
-        for i in range(class_num):
+        for i in range(num_classes):
 
             # Compute class metrics
             class_prec = round(metrics.compute_class_prec(i), 4)
@@ -563,7 +563,7 @@ def one_epoch(params, mode):
 
         # Computing precision, recall, and f1-score per class
         print('\n')
-        for i in range(class_num):
+        for i in range(num_classes):
 
             # Compute class metrics
             class_prec = round(metrics.compute_class_prec(i), 4)

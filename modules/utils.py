@@ -82,7 +82,8 @@ def get_num_classes(dataset_name):
         num_classes = 43
 
     elif dataset_name.lower() == 'lisac' or dataset_name.lower() == 'lisad':
-        num_classes = 35
+        # num_classes = 35
+        num_classes = 15
     else:
         raise ValueError(f"{dataset_name} doesn't exists")
 

@@ -144,14 +144,10 @@ def get_results(cfg, logger):
 
     # Selecting random minor class
 
-# minor_class_id = minor_class_ids[0]
+    # minor_class_id = minor_class_ids[0]
     # minor_class_samples = minor_samples[minor_class_id]
 
-
-
-
-
-   plot_class_auc_roc(tprs, fprs, auc, fig_name, debug=False)
+    plot_class_auc_roc(tprs, fprs, auc, fig_name, debug=False)
 
     # Create vector of thresholds
     # thresholds = np.arange(0.0, 1.05, 0.05)
