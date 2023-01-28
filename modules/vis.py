@@ -366,7 +366,7 @@ def plot_cm(cm, fig_name, num_classes, debug=True):
 
 def plot_class_auc_roc(tprs, fprs, auc, fig_name, debug=True):
 
-    plt.plot(tprs, fprs, linestyle='--', marker='*', color='darkorange',
+    plt.plot(tprs, fprs, marker='*', color='darkorange',
              lw=2, clip_on=False)
 
     plt.plot([0, 1], [0, 1], color='navy', linestyle='--', label=None)
@@ -375,7 +375,7 @@ def plot_class_auc_roc(tprs, fprs, auc, fig_name, debug=True):
 
     plt.xlabel('False Positive Rate')
     plt.ylabel('True Positive Rate')
-    plt.title('AUROC curc, AUC=%.4f' % auc)
+    plt.title('AUROC curve, AUC=%.4f' % auc)
 
     if fig_name:
         plt.savefig(fig_name, format='png', dpi=300)

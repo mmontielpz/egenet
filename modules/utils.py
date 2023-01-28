@@ -101,6 +101,27 @@ def _init_logger(logger_name):
     logger.addHandler(handler)
 
 
+def get_model_info(model_cfg=None, model=None):
+
+    # Set model configuration
+    if not model_cfg:
+
+        # Read model configuration
+        model = pkl(model, model_cfg)
+
+    else:
+
+        # Set model configuration
+        model.MODEL.INIT_EXP_RATIO = model_cfg["init_exp_ratio"]
+        model.MODEL.EXP_RATIO = model_cfg["exp_ratio"]
+        model.MODEL.MAX_FEATURES = model_cfg["max_fts"]
+        model.MODEL.MIN_FEATURES_RATIO = model_cfg["min_fts_ratio"]
+        model.MODEL.ENCODED_BLOCKS = model_cfg["encoded_blocks"]
+        model.MODEL.ENCODER_FMAPOUT = model_cfg["encoder_fmapout"]
+
+    return model
+
+
 def count_samples(dataset_name, data_frame):
 
     if not dataset_name.lower() == 'gtsrb' and not dataset_name.lower() == 'lisac' \

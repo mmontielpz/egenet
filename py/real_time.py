@@ -1,0 +1,248 @@
+'''
+Script to the real-time of the model for Traffic Sign Classification
+'''
+
+import pathmagic
+
+import os
+import gc
+import logging
+import argparse
+
+import pandas as pd
+import torch.cuda as cuda
+import torch.backends.cudnn as cudnn
+
+from config import cfg
+
+from modules.utils import (
+    pkl, _init_logger, get_path, get_num_classes
+)
+
+# Ignore noqa pep8
+assert pathmagic
+
+cudnn.benchmark = True
+
+
+def get_results(cfg, logger):
+
+    # Getting main paths
+    train_path = get_path('train')
+    res_path = get_path('results')
+
+    # Setting pickle name
+    pkl_name = cfg.DATASET.NAME + "_train_losses.pkl"
+    pkl_file = train_path + pkl_name
+
+    # Get losses to a dictionary
+    dict_losses = {}
+    dict_losses = pkl(pkl_file, dict_losses, False)
+
+    # Save losses
+    svg_file = train_path + cfg.DATASET.NAME + "_train_eval_losses.png"
+    plot_curves(dict_losses, "loss", svg_file, debug=False)
+    logger.info('Losses saved')
+
+    # Save f1-scores
+    svg_file = train_path + cfg.DATASET.NAME + "_train_eval_f1scores.png"
+    plot_curves(dict_losses, "f1score", svg_file, debug=False)
+    logger.info('F1scores saved')
+
+    # Reading test results
+    test_res = res_path + cfg.DATASET.NAME + "_test_res.pkl"
+    test_metrics = {}
+    test_metrics = pkl(test_res, test_metrics, False)
+
+    # Getting confusion matrix
+    test_cm = test_metrics.cm
+    svg_file = res_path + cfg.DATASET.NAME + "_cm.png"
+    plot_cm(test_cm, svg_file, cfg.DATASET.NUM_CLASSES, debug=False)
+    logger.info('Confusion Matrix saved')
+
+
+    ### TODO: Need to check and fix
+
+    """
+
+    plot_cfg = {
+        "font.family": "sans-serif",
+        "font.weight": "normal",
+        "axes.labelweight": "normal",
+        "lines.markersize": 2,
+        "axes.labelsize": 16,
+        "xtick.labelsize": 16,
+        "ytick.labelsize": 16,
+        "legend.fontsize": 16,
+        "legend.title_fontsize": 16,
+        "text.usetex": True,
+        "figure.figsize": [8, 8],
+        "figure.dpi": 300,
+    }
+
+    plot_config(plot_cfg)
+
+    # Get top 5 majority and minority class samples
+    minor_samples, major_samples = topk_samples(cfg)
+
+    # Get minor and major class ids
+    minor_class_ids = list(minor_samples.keys())
+    # major_class_ids = list(major_samples.keys())
+
+    # TODO: Debugging
+    test_metrics.get_cm_cases()
+
+    gt_classes = []
+    pred_classes = []
+    prob_classes = []
+
+    # For each class get gts, preds and probs
+    for class_id in minor_class_ids:
+
+        # Get indices for class
+        idxs = list(np.where(np.array(test_metrics.gt_values) == class_id)[0])
+
+        # Getting gt, pred and prob of specific class
+        gt_class_values = [test_metrics.gt_values[idx] for idx in idxs]
+        pred_class_values = [test_metrics.pred_values[idx] for idx in idxs]
+        prob_class_values = [test_metrics.prob_values[idx] for idx in idxs]
+
+        # Get idxs
+        gt_classes += gt_class_values
+        pred_classes += pred_class_values
+        prob_classes += prob_class_values
+
+    # Select random minor class
+    minor_class_idx = random.randint(0, 4)
+    minor_class_id = minor_class_ids[minor_class_idx]
+
+    print(f'minor class id: {minor_class_id}')
+
+    ### TODO: debugging with dummy data
+
+    # Creating dummy data
+    gts = random.choices([0, 1], k=10)
+    preds = random.choices([0, 1], k=10)
+    probs = [random.uniform(0, 1) for _ in range(10)]
+    th_vec = np.arange(0.0, 1.05, 0.05)
+
+    col_names = ['gt', 'pred', 'prob', 'th',
+                 'tp', 'fp', 'tn', 'fn',
+                 'tpr', 'fpr']
+
+    df = pd.DataFrame(columns=col_names)
+
+    obs = {
+        "tp": 0,
+        "fp": 0,
+        "tn": 0,
+        "fn": 0,
+        "tpr": 0,
+        "fpr": 0
+    }
+
+    # Computing roc points
+    roc_points = []
+    for th in th_vec:
+
+        for gt, pred, prob in zip(gts, preds, probs):
+
+            # Compute observations
+            obs = compute_observation(obs, 1, gt, pred, prob, th)
+
+            # Getting true positive rate and false positive rate
+            tpr = compute_tpr(obs["tp"], obs["fn"])
+            fpr = compute_fpr(obs["fp"], obs["tn"])
+
+            obs["tpr"] = tpr
+            obs["fpr"] = fpr
+
+            # Save data info
+            data = [gt, pred, prob, th,
+                    obs["tp"], obs["fp"], obs["fn"], obs["tn"],
+                    obs["tpr"], obs["fpr"]]
+
+            # print(data)
+
+            # Append data
+            # df = pd.DataFrame([data], columns=col_names)
+            df = df.append(pd.DataFrame([data], columns=col_names),
+                           ignore_index=True)
+
+            # Adding roc points
+            roc_points.append([fpr, tpr])
+
+    print(df)
+
+    # gt_classes = [1 if i == minor_class_id else 0 for i in gt_classes]
+    # pred_classes = [1 if i == minor_class_id else 0 for i in pred_classes]
+
+    # Getting roc points
+    roc_points = compute_class_roc(minor_class_id, gt_classes,
+                                   pred_classes, prob_classes)
+
+    # Getting auc
+    auc = compute_auc(roc_points)
+
+    roc_points = np.asarray(roc_points)
+
+    fprs = roc_points[:, 1]
+    tprs = roc_points[:, 0]
+
+    # Getting tprs and fprs
+    # svg_file = res_path + cfg.DATASET.NAME + "_minor_multiclass_auroc.png"
+    svg_file = res_path + cfg.DATASET.NAME + "_minor_class_" + \
+        str(minor_class_id) + "_auroc.png"
+
+    plot_class_auc_roc(tprs, fprs, auc, svg_file, debug=False)
+
+    # data = {}
+    # data["gt"] = test_metrics.gt_values
+    # data["pred"] = test_metrics.pred_values
+    # data["prob"] = test_metrics.prob_values
+
+    # svg_file = res_path + cfg.DATASET.NAME + "_minor_multiclass_auroc.png"
+    # plot_multiclass_auc_roc(minor_class_ids, data, thresholds,
+    #                         svg_file, debug=False)
+
+    """
+
+
+def main(args):
+
+    # Cleaning screen
+    os.system("clear")
+
+    # Create logger
+    _init_logger('real-time')
+    _logger = logging.getLogger('real-time')
+    _logger.info('Real-Time evaluation started')
+
+    # Cleaning memory
+    gc.collect()
+    cuda.empty_cache()
+
+    # Dataset configuration
+    cfg.DATASET.NAME = args.dataset_name
+    cfg.DATASET.TASK = args.dataset_task
+    cfg.DATASET.NUM_CLASSES = get_num_classes(cfg.DATASET.NAME)
+
+    # Get model configuration
+
+
+    # Getting results
+    get_results(cfg, _logger)
+    _logger.info('Evaluation finished')
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+
+    parser.add_argument('--dataset_name', type=str, default='lisaC',
+                        help='Specify dataset name')
+    parser.add_argument('--dataset_task', type=str, default='C',
+                        help='Specify dataset type')
+
+    args = parser.parse_args()
+
+    main(args)

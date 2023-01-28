@@ -9,7 +9,9 @@ import gc
 import logging
 import argparse
 
+import random
 import numpy as np
+import pandas as pd
 import torch.cuda as cuda
 
 from config import cfg
@@ -19,12 +21,14 @@ from modules.utils import (
 )
 
 from modules.mltools import (
-    topk_samples, compute_class_observations
+    topk_samples, compute_observation,
+    compute_class_observations, compute_class_roc,
+    compute_auc, compute_tpr, compute_fpr
 )
 
 from modules.vis import (
     plot_config, plot_curves, plot_cm, plot_multiclass_auc_roc,
-   plot_class_auc_roc,
+    plot_class_auc_roc,
 )
 
 # Ignore noqa pep8
@@ -83,6 +87,11 @@ def get_results(cfg, logger):
     plot_cm(test_cm, svg_file, cfg.DATASET.NUM_CLASSES, debug=False)
     logger.info('Confusion Matrix saved')
 
+
+    ### TODO: Need to check and fix
+
+    """
+
     plot_cfg = {
         "font.family": "sans-serif",
         "font.weight": "normal",
@@ -108,49 +117,111 @@ def get_results(cfg, logger):
     # major_class_ids = list(major_samples.keys())
 
     # TODO: Debugging
-    # test_metrics.get_cm_cases()
+    test_metrics.get_cm_cases()
 
-    # Getting the first minor class id
-    # print(minor_samples)
-    # minor_class_id = minor_class_ids[0]
-    # minor_class_samples = minor_samples[minor_class_id]
+    gt_classes = []
+    pred_classes = []
+    prob_classes = []
 
-    # print(f'minor class id [{minor_class_id}]')
-    # print(f'minor class num samples [{minor_class_samples}]')
+    # For each class get gts, preds and probs
+    for class_id in minor_class_ids:
 
-    # # Confusion matrix tp, fp, tn, fn
-    # cm_tp = test_metrics.get_class_tp(minor_class_id)
-    # cm_fp = test_metrics.get_class_fp(minor_class_id)
-    # cm_tn = test_metrics.get_class_tn(minor_class_id)
-    # cm_fn = test_metrics.get_class_fn(minor_class_id)
+        # Get indices for class
+        idxs = list(np.where(np.array(test_metrics.gt_values) == class_id)[0])
 
-    # print(f'confusion matrix [TP] = {cm_tp}')
-    # print(f'confusion matrix [FP] = {cm_fp}')
-    # print(f'confusion matrix [TN] = {cm_tn}')
-    # print(f'confusion matrix [FN] = {cm_fn}')
+        # Getting gt, pred and prob of specific class
+        gt_class_values = [test_metrics.gt_values[idx] for idx in idxs]
+        pred_class_values = [test_metrics.pred_values[idx] for idx in idxs]
+        prob_class_values = [test_metrics.prob_values[idx] for idx in idxs]
 
-    # Computing observations manually
-    # manual_tp, manual_fp, manual_tn, manual_fn = \
-    #     compute_class_observations(minor_class_id, test_metrics.gt_values,
-    #                                test_metrics.pred_values,
-    #                                test_metrics.prob_values, 0.5)
+        # Get idxs
+        gt_classes += gt_class_values
+        pred_classes += pred_class_values
+        prob_classes += prob_class_values
 
-    # print(f'manual [TP] = {manual_tp}')
-    # print(f'manual [FP] = {manual_fp}')
-    # print(f'manual [TN] = {manual_tn}')
-    # print(f'manual [FN] = {manual_fn}')
+    # Select random minor class
+    minor_class_idx = random.randint(0, 4)
+    minor_class_id = minor_class_ids[minor_class_idx]
 
-    ### DEBUGGING
+    print(f'minor class id: {minor_class_id}')
 
-    # Selecting random minor class
+    ### TODO: debugging with dummy data
 
-    # minor_class_id = minor_class_ids[0]
-    # minor_class_samples = minor_samples[minor_class_id]
+    # Creating dummy data
+    gts = random.choices([0, 1], k=10)
+    preds = random.choices([0, 1], k=10)
+    probs = [random.uniform(0, 1) for _ in range(10)]
+    th_vec = np.arange(0.0, 1.05, 0.05)
 
-    plot_class_auc_roc(tprs, fprs, auc, fig_name, debug=False)
+    col_names = ['gt', 'pred', 'prob', 'th',
+                 'tp', 'fp', 'tn', 'fn',
+                 'tpr', 'fpr']
 
-    # Create vector of thresholds
-    # thresholds = np.arange(0.0, 1.05, 0.05)
+    df = pd.DataFrame(columns=col_names)
+
+    obs = {
+        "tp": 0,
+        "fp": 0,
+        "tn": 0,
+        "fn": 0,
+        "tpr": 0,
+        "fpr": 0
+    }
+
+    # Computing roc points
+    roc_points = []
+    for th in th_vec:
+
+        for gt, pred, prob in zip(gts, preds, probs):
+
+            # Compute observations
+            obs = compute_observation(obs, 1, gt, pred, prob, th)
+
+            # Getting true positive rate and false positive rate
+            tpr = compute_tpr(obs["tp"], obs["fn"])
+            fpr = compute_fpr(obs["fp"], obs["tn"])
+
+            obs["tpr"] = tpr
+            obs["fpr"] = fpr
+
+            # Save data info
+            data = [gt, pred, prob, th,
+                    obs["tp"], obs["fp"], obs["fn"], obs["tn"],
+                    obs["tpr"], obs["fpr"]]
+
+            # print(data)
+
+            # Append data
+            # df = pd.DataFrame([data], columns=col_names)
+            df = df.append(pd.DataFrame([data], columns=col_names),
+                           ignore_index=True)
+
+            # Adding roc points
+            roc_points.append([fpr, tpr])
+
+    print(df)
+
+    # gt_classes = [1 if i == minor_class_id else 0 for i in gt_classes]
+    # pred_classes = [1 if i == minor_class_id else 0 for i in pred_classes]
+
+    # Getting roc points
+    roc_points = compute_class_roc(minor_class_id, gt_classes,
+                                   pred_classes, prob_classes)
+
+    # Getting auc
+    auc = compute_auc(roc_points)
+
+    roc_points = np.asarray(roc_points)
+
+    fprs = roc_points[:, 1]
+    tprs = roc_points[:, 0]
+
+    # Getting tprs and fprs
+    # svg_file = res_path + cfg.DATASET.NAME + "_minor_multiclass_auroc.png"
+    svg_file = res_path + cfg.DATASET.NAME + "_minor_class_" + \
+        str(minor_class_id) + "_auroc.png"
+
+    plot_class_auc_roc(tprs, fprs, auc, svg_file, debug=False)
 
     # data = {}
     # data["gt"] = test_metrics.gt_values
@@ -160,6 +231,8 @@ def get_results(cfg, logger):
     # svg_file = res_path + cfg.DATASET.NAME + "_minor_multiclass_auroc.png"
     # plot_multiclass_auc_roc(minor_class_ids, data, thresholds,
     #                         svg_file, debug=False)
+
+    """
 
 
 def main(args):

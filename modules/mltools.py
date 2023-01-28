@@ -762,6 +762,27 @@ def predict(img, model, topk=5):
     return top_probs, top_labels, top_classes
 
 
+def compute_observation(obs, class_id, gt, pred, prob, th):
+
+    if prob >= th:
+
+        if gt == pred and class_id == gt:
+            obs["tp"] += 1
+
+        elif gt != class_id and pred == class_id:
+            obs["fp"] += 1
+
+        else:
+
+            if gt == class_id and pred != gt:
+                obs["fn"] += 1
+
+            elif gt != class_id and pred == gt or pred != gt:
+                obs["tn"] += 1
+
+    return obs
+
+
 def compute_class_observations(class_id, gt, preds, prob_preds, threshold):
     tp = 0
     fp = 0
@@ -814,40 +835,47 @@ def compute_fpr(fp, tn):
     return fpr
 
 
-def compute_class_roc(class_id, gt, preds, probs_preds, thresholds):
+def compute_class_roc(class_id, gt, preds, probs_preds, partitions=100):
+
+    # Create threshold vector
+    th_vec = np.arange(0.0, 1.05, 0.05)
+
+    # For each threshold get the tpr and fpr
     roc_points = []
+
+    for th in th_vec:
+
+        # Computing observations
+        tp, fp, tn, fn = compute_class_observations(class_id, gt,
+                                                    preds, probs_preds, th)
+
+        # Getting true positive rate and false positive rate
+        tpr = compute_tpr(tp, fn)
+        fpr = compute_fpr(fp, tn)
+
+        # Adding roc points
+        roc_points.append([fpr, tpr])
+
+    return roc_points
+
+
+def compute_auc(roc_points):
 
     fprs = []
     tprs = []
 
-    for th in thresholds:
-        tp, fp, tn, fn = compute_class_observations(class_id, gt, preds, probs_preds, th)
+    for i in range(len(roc_points)-1):
+        point1 = roc_points[i]
+        point2 = roc_points[i+1]
 
-        tpr = compute_tpr(tp, fn)
-        fpr = compute_fpr(fp, tn)
+        tprs.append([point1[0], point2[0]])
+        fprs.append([point1[1], point2[1]])
 
-        fprs.append(fpr)
-        tprs.append(tpr)
+    # We use Trapezoidal rule to calculate the area under the curve and
+    # approximating the integral
+    auc = sum(np.trapz(tprs, fprs)) + 1
 
-        roc_points.append([fpr, tpr])
-
-    # fprs = []
-    # tprs = []
-
-    # for i in range(len(roc_points)-1):
-    #     point1 = roc_points[i]
-    #     point2 = roc_points[i+1]
-
-    #     tprs.append([point1[0], point2[0]])
-    #     fprs.append([point1[1], point2[1]])
-
-    # Computing area under the curve (auc)
-
-    # auc = sum(np.trapz(tprs, fprs, dx=0.05)) + 1
-    auc = -1 * np.trapz(tprs, fprs)
-
-    return roc_points, auc
-
+    return auc
 
 
 def activation_map(feature_conv, weight_softmax, class_idx):
