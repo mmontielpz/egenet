@@ -2,14 +2,6 @@ import torch
 import torch.nn as nn
 
 
-def build_block(cfg, *args):
-
-    if cfg.MODEL.BLOCK_NAME.lower() == 'lwt':
-        return LWTBlock(*args)
-    else:
-        raise ValueError(f"{cfg.MODEL.BLOCK_NAME.lower()} doesn't exists")
-
-
 class EffConv(nn.Module):
     def __init__(self, in_fts, out_fts):
         super().__init__()

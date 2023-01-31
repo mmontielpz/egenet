@@ -2,55 +2,112 @@ import pathmagic
 
 import torch.nn as nn
 
-from modules.backbone import build_backbone
-from modules.detector import build_detector
+from torchvision import models
+
+from modules.block import LWTBlock
 
 assert pathmagic
 
 
-class RetDet(nn.Module):
+def build_model(cfg):
+
+    if cfg.MODEL.NAME.lower() == 'nca':
+        model = NCA(cfg)
+
+    elif cfg.MODEL.NAME.lower() == 'mobilenetv3':
+        model = models.mobilenet_v3_small(weights='DEFAULT')
+
+        for name, param in model.name_parameters():
+            if("bn" not in name):
+                param.requires_grad = False
+
+        model.classifier[-1] = nn.Sequential(
+            nn.Linear(in_features=model.classifier[-1].in_features,
+                      out_features=model.classifer[-1].in_features),
+            nn.ReLU(),
+            nn.Dropout(),
+            nn.Linear(in_features=model.classifier[-1].in_features,
+                      out_features=cfg.DATASET.NUM_CLASSES),
+        )
+
+    else:
+        raise ValueError(f"{cfg.MODEL.NAME.lower()} doesn't exists")
+
+    return model
+
+
+class NCA(nn.Module):
     def __init__(self, cfg):
         super().__init__()
 
         self.cfg = cfg
-        self.backbone = build_backbone(cfg)
-        self.detector = build_detector(cfg)
+
+        self.arch = cfg.MODEL.ARCH
+        self.num_cls = cfg.DATASET.NUM_CLASSES
+        self.clf_last_fmap = cfg.MODEL.CLF_FMAPOUT
+        self.fe_last_fmap = cfg.MODEL.FE_FMAPOUT
+
+        self.fe = self.create_feature_extractor()
+        self.clf = self.create_classifier()
+
+        self.model = self.fe + self.clf
+
+    def create_feature_extractor(self):
+        fe = nn.ModuleList()
+
+        # First feature map == to original img size
+        feature_map = self.cfg.DATASET.IMAGE_SIZE
+
+        # Block counter
+        self.num_block = 0
+
+        # Building feature extractor
+        while feature_map >= self.fe_last_fmap:
+
+            # Get first block configuration
+            feature_map, min_fts, exp_ratio, stride, \
+                self.in_ch, out_ch = self.arch[self.num_block]
+
+            # Adding a block
+            fe += [
+                LWTBlock(feature_map, self.in_ch, out_ch, stride, exp_ratio)
+            ]
+
+            # Get new feature map size
+            feature_map = feature_map // stride
+
+            # Update input features
+            self.in_ch = out_ch
+
+            # Counting num of blocks
+            self.num_block += 1
+
+        return fe
+
+    def create_classifier(self):
+        clf = nn.ModuleList()
+
+        # Flatten features
+        self.in_ch = self.in_ch * self.clf_last_fmap ** 2
+
+        # Creating list of operations for classifier
+        clf += [
+            nn.AvgPool2d(kernel_size=(5, 5), stride=2),
+            nn.Linear(in_features=self.in_ch, out_features=self.num_cls)
+        ]
+
+        return clf
 
     def forward(self, x):
 
-        # Return backbone feature maps
-        fts = self.backbone(x)
+        for layer in self.model:
 
-        if self.cfg.MODEL.BACKBONE_MODE:
-            # Return classification (backbone mode)
-            return fts
+            if isinstance(layer, nn.Linear):
+                x = layer(x.flatten(1))
+            else:
+                x = layer(x)
 
-        else:
-            # Return detection
-            cls_pred, bbox_pred = self.detector(fts)
-            return cls_pred, bbox_pred
-
-
-
-
-
-# class BB_model(nn.Module):
-#     def __init__(self):
-#         super(BB_model, self).__init__()
-#         resnet = models.resnet34(pretrained=True)
-#         layers = list(resnet.children())[:8]
-#         self.features1 = nn.Sequential(*layers[:6])
-#         self.features2 = nn.Sequential(*layers[6:])
-#         self.classifier = nn.Sequential(nn.BatchNorm1d(512), nn.Linear(512, 4))
-#         self.bb = nn.Sequential(nn.BatchNorm1d(512), nn.Linear(512, 4))
-#
-#     def forward(self, x):
-#         x = self.features1(x)
-#         x = self.features2(x)
-#         x = F.relu(x)
-#         x = nn.AdaptiveAvgPool2d((1,1))(x)
-#         x = x.view(x.shape[0], -1)
-#         return self.classifier(x), self.bb(x)
+        return x
 
 
 
@@ -59,17 +116,20 @@ class RetDet(nn.Module):
 # import torch
 # from config import cfg
 #
-# # Set detector mode
-# cfg.MODEL.DETECTOR_MODE = True
+# # Data configuration
+# # cfg.DATASET.IMAGE_SIZE = 320
+# cfg.DATASET.IMAGE_SIZE = 256
+# cfg.DATASET.BATCH_SIZE = 1
 #
 # # Build model
-# model = RetDet(cfg)
+# model = NCA(cfg)
 #
 # # Send model to device
-# model = model.to("cuda")
+# modle = model.to("cuda")
 #
 # # Creating dummy data
-# dummy_x = torch.rand(size=(16, 3, cfg.DATASET.IMAGE_SIZE, cfg.DATASET.IMAGE_SIZE))
+# dummy_x = torch.rand(size=(cfg.DATASET.BATCH_SIZE, 3,
+#                            cfg.DATASET.IMAGE_SIZE, cfg.DATASET.IMAGE_SIZE))
 #
 # # Send data to device
 # dummy_x = dummy_x.to("cuda")
@@ -80,5 +140,5 @@ class RetDet(nn.Module):
 # # Inference
 # output = model(dummy_x)
 #
-# print(len(output[0]))
 # print(output.shape)
+# print(output)
