@@ -2,7 +2,6 @@ import pathmagic
 
 from config import map_class
 
-import torch
 import math
 import numpy as np
 
@@ -10,12 +9,9 @@ import scipy.stats as stats
 
 import seaborn as sns
 import matplotlib.pyplot as plt
-import matplotlib.patches as patches
 
-from torchvision import ops
 from modules.mltools import compute_class_roc
-
-from modules.utils import check_img
+from modules.utils import check_img, add_newline
 
 assert pathmagic
 
@@ -56,7 +52,6 @@ def plot_config(plot_cfg=None):
     plt.rcParams.update(plot_cfg)
 
 
-
 def show_noise(orig_img, noise_img, label=None, ax=None):
 
     if not ax:
@@ -75,7 +70,6 @@ def show_noise(orig_img, noise_img, label=None, ax=None):
     ax[1].imshow(noise_img)
 
     plt.show()
-
 
 
 def show_batch(n_samples, samples, ax=None):
@@ -102,6 +96,10 @@ def show_batch(n_samples, samples, ax=None):
         ax.grid(False)
         ax.set_xticks([])
         ax.set_yticks([])
+
+        # Check label len
+        y = add_newline(y)
+
         ax.set_xlabel(y)
 
         # Add img show
@@ -283,12 +281,11 @@ def plot_classification(sample, prediction, fig_name):
 
     # Save img
     if fig_name:
-        fig_name = str(fig_name )
+        fig_name = str(fig_name)
         plt.savefig(fig_name + "_" + title_ + "_classification.png", format='png', dpi=300)
 
     plt.show()
     plt.close()
-
 
 
 def plot_pdf(data, column_name):
@@ -440,180 +437,28 @@ def plot_multiclass_auc_roc(class_ids, data, thresholds,
     plt.close()
 
 
-def create_corner_rect(ax, bb, color):
-    bb = np.array(bb, dtype=np.float32)
-    return patches.Rectangle((bb[0], bb[1]), bb[2]-bb[0], bb[3]-bb[1],
-                              color=color, fill=False, lw=1)
-
-
-def create_center_point(ax, bb, color):
-    bb = np.array(bb, dtype=np.float32)
-    print(bb)
-    xc = int((bb[0] + bb[2]) // 2)
-    yc = int((bb[1] + bb[3]) // 2)
-    print()
-    print(f'xc: {xc}')
-    print(f'yc: {yc}')
-    print()
-
-    return ax.plot(xc, yc, marker="o", markersize=2,
-                   markeredgecolor=color, markerfacecolor=color)
-
-
-def show_corner_bb(im, bb, color=None):
+def show_sample(img, label):
 
     # Create axes
     ax = plt.gca()
 
-    # Change origin of axes
-    ax.invert_yaxis()
+    # Hide grid lines
+    ax.grid(False)
 
-    # Display the image
-    ax.imshow(im)
+    # Hide axes ticks
+    ax.set_xticks([])
+    ax.set_yticks([])
 
-    # Add the patch to the axes
-    ax.add_patch(create_corner_rect(ax, bb, color))
+    # Check label len
+    label = add_newline(label)
 
-    # Add the patch to the axes
-    ax.add_patch(create_center_point(ax, bb, color)[0])
-
-    return ax
-
-
-def put_text(ax, img_size, bbox, class_name, color=None):
-
-    # Getting img width and height
-    img_c, img_w, img_h = img_size
-
-    if torch.is_tensor(bbox):
-        bbox = bbox.tolist()
-
-    # Getting bbox coordinates (x1, y1, x2, y2)
-    left = bbox[0]
-    right = bbox[2]
-
-    top = bbox[1]
-    bot = bbox[3]
-
-    # Formatting class name
-    label = '{:s}:'.format(class_name)
-    # label += ' {0:.2f}%'.format(confidence)
-
-    # Get img center value
-    img_center = img_w // 2
-
-    # Check if bbox is on left side or right side
-    if (left - img_center) > (right - img_center):
-        # Left side
-        label_pos_x = right
-
-    else:
-        label_pos_x = left
-
-    # Getting width of bbox
-    # bbox_w = right - left
-
-    # Adding width bbox offset to label (extra movement on x-axis)
-    # label_pos_x = label_pos_x + bbox_w
-    label_pos_x = label_pos_x + 0.5
-
-    # Getting y-axis position
-    label_pos_y = top - 2.5
-
-    return ax.text(label_pos_x, label_pos_y, label,
-                   bbox=dict(facecolor=color, edgecolor=color, alpha=1),
-                   fontsize=12, weight='bold')
-
-
-def display_bbox(ax, dataset_name, img_size, orig_bbox, class_id=None,
-                 in_format='xyxy', color='y', line_width=1):
-
-    if type(orig_bbox) == np.ndarray:
-        bboxes = torch.from_numpy(orig_bbox)
-
-    elif type(orig_bbox) == list:
-        bboxes = torch.as_tensor(orig_bbox)
-
-    elif type(orig_bbox) == tuple:
-        bboxes = torch.as_tensor(orig_bbox)
-
-    elif torch.is_tensor(orig_bbox):
-        bboxes = orig_bbox.clone()
-
-    # if class_name:
-    #     assert len(bboxes) == len(class_name)
-
-    # Convert boxes to xywh format
-    bboxes = ops.box_convert(bboxes, in_fmt=in_format, out_fmt='xywh')
-    # box = bboxes.unsqueeze(0)
-
-    if len(list(bboxes.size())) > 1:
-
-        for bbox in bboxes:
-
-            x, y, w, h = bbox.numpy()
-
-            # Getting rectangle of bbox
-            rect = patches.Rectangle((x, y), w, h, linewidth=line_width,
-                                    edgecolor=color, facecolor='none')
-            # Add to
-            ax.add_patch(rect)
-
-    else:
-        x, y, w, h = bboxes.numpy()
-
-        # Getting rectangle of bbox
-        rect = patches.Rectangle((x, y), w, h, linewidth=line_width,
-                                 edgecolor=color, facecolor='none')
-        # Add to
-        ax.add_patch(rect)
-
-        if class_id is not None:
-
-            # Getting class name
-            class_name = map_class(dataset_name, "id", class_id)
-
-            # Set label
-            put_text(ax, img_size, orig_bbox, class_name, color)
-
-    return ax
-
-
-def show_sample(img, show_cfg):
-
-    # Get show configuration
-    task_type = show_cfg["task_type"]
-    label = show_cfg["class_id"]
-
-    # Create axes
-    ax = plt.gca()
-
-    # Change origin of axes
-    ax.invert_yaxis()
+    # Setting (label) class name
+    ax.set_xlabel(label)
 
     # Display the image
     ax.imshow(img)
 
-    # Check task type
-    if task_type.lower() == 'c':
-        # Classification task
-        ax.set_xlabel(label)
-
-    elif task_type.lower() == 'd':
-        # Detection task
-        dataset_name = show_cfg["dataset_name"]
-        in_format = show_cfg["in_format"]
-        color = show_cfg["color"]
-        line_width = show_cfg["line_width"]
-        bbox = show_cfg["bbox"]
-
-        # show bbox
-        display_bbox(ax, dataset_name, img.shape, bbox, label,
-                     in_format, color, line_width)
-
-    else:
-        raise ValueError(f"{task_type.lower()} doesn't exists")
-
+    # Show figure
     plt.show()
 
 
@@ -632,70 +477,5 @@ def show_img(img):
 
     # Display the image
     ax.imshow(img)
-
-    return ax
-
-
-def show_bbox(dataset_name, img, img_size, bboxes, classes=None,
-              in_format='xyxy', color='y', line_width=1):
-
-    # Create axes
-    ax = plt.gca()
-
-    # Change origin of axes
-    ax.invert_yaxis()
-
-    # Validate img
-    if not isinstance(img, type(np.array)):
-        # Check img
-        img = check_img(img)
-
-    # Display the image
-    ax.imshow(img)
-
-    # Add the patch to the axes
-    display_bbox(ax, dataset_name, img_size, bboxes, classes,
-                 in_format, color, line_width)
-
-    return ax
-
-
-def show_grid(img, x_points, y_points, special_point=None):
-    # Create axes
-    ax = plt.gca()
-
-    # Change origin of axes
-    ax.invert_yaxis()
-
-    # Validate img
-    if not isinstance(img, type(np.array)):
-        # Check img
-        img = check_img(img)
-
-    # Display the image
-    ax.imshow(img)
-
-    # Get img area
-    img_w, img_h, img_c = img.shape
-    area_point = img_w // 2
-    # area_point = img_w * img_h
-
-    # Add the patch to the axes
-    # ax.add_patch(display_grid(ax, x_points, y_points, special_point))
-    display_grid(ax, x_points, y_points, special_point, area_point)
-
-    return ax
-
-
-def display_grid(ax, x_points, y_points, special_point=None, area_point=128):
-    # plot grid
-    for x in x_points:
-        for y in y_points:
-            ax.scatter(x, y, color="w", marker='+', s=area_point)
-
-    # plot a special point we want to emphasize on the grid
-    if special_point:
-        x, y = special_point
-        ax.scatter(x, y, color="red", marker='+', s=area_point*2)
 
     return ax

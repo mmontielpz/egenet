@@ -19,7 +19,7 @@ from albumentations.pytorch import ToTensorV2
 
 from modules.loss import FocalLoss
 from modules.dataset import TSDataset
-from modules.metrics import CMetrics
+from modules.metrics import Metrics
 
 from modules.utils import (
     get_path, one_hot_batch,
@@ -35,7 +35,7 @@ assert pathmagic
 
 
 class Transforms:
-    def __init__(self, task_type, img_size, det_fmt='pascal_voc'):
+    def __init__(self, img_size):
 
         ops = [A.Resize(img_size, img_size),
                A.Normalize(mean=[0.485, 0.456, 0.406],
@@ -46,47 +46,16 @@ class Transforms:
         # if augs:
         #     augs = [
 
-        if task_type.lower() == 'c':
-            # Classification task
-            self.transforms = A.Compose(ops)
+        self.transforms = A.Compose(ops)
 
-        elif task_type.lower() == 'd':
-            # Detection task
-            bbox_fmt = {'format': det_fmt, 'min_area': 8,
-                        'min_visibility': 0.1, 'label_fields': []}
-
-            self.transforms = A.Compose(ops, bbox_params=bbox_fmt)
-
-        else:
-            raise ValueError(f"{task_type.lower()} task doesn't exists")
-
-    def __call__(self, image, bbox=None, *args, **kwags):
-        if bbox:
-            return self.transforms(image=np.array(image), bboxes=bbox)
-        else:
-            return self.transforms(image=np.array(image))
+    def __call__(self, image, *args, **kwags):
+        return self.transforms(image=np.array(image))
 
 
-def get_sample(data, idx, task_type, show=True):
+def get_sample(data, idx, show=True):
+
     # Extract data
     x, y = data[idx]
-
-    if task_type.lower() == 'd':
-
-        # Getting class id
-        class_num = int(y[-1])
-
-        # Getting bbox
-        y = y[:-1].tolist()
-
-        y.append(class_num)
-
-    elif task_type.lower() == 'c':
-        # Getting class id
-        class_num = y.item()
-
-    else:
-        raise ValueError(f"{task_type.lower()} task doesn't exists")
 
     if show:
         x = inv_norm(x)
@@ -96,7 +65,7 @@ def get_sample(data, idx, task_type, show=True):
     return x, y
 
 
-def get_random_samples(dataset_name, data, n_samples, task_type):
+def get_random_samples(dataset_name, data, n_samples):
 
     # Get random list of idxs
     random_idxs = random.sample(range(0, len(data)), n_samples)
@@ -106,13 +75,13 @@ def get_random_samples(dataset_name, data, n_samples, task_type):
     for idx in random_idxs:
 
         # Get sample
-        x, y = get_sample(data, idx, task_type)
+        x, y = get_sample(data, idx)
 
         # Check if y label is similar to
         while y in plotted_classes:
             rand_idx = random.randint(0, len(data))
 
-            x, y = get_sample(data, rand_idx, task_type)
+            x, y = get_sample(data, rand_idx)
 
         # Getting y item
         y = y.item()
@@ -214,26 +183,22 @@ def load_dataset(cfg):
     df_test = pd.read_csv(csv_test, sep=";", engine="python")
 
     # Create Data transformation
-    transform = Transforms(img_size=cfg.DATASET.IMAGE_SIZE,
-                           task_type=cfg.DATASET.TASK.lower())
+    transform = Transforms(img_size=cfg.DATASET.IMAGE_SIZE)
 
     # Create Train Dataset
     train_dataset = TSDataset(dataset_name=cfg.DATASET.NAME.lower(),
-                              task_type=cfg.DATASET.TASK.lower(),
                               annotations=df_train,
                               root_path=data_path,
                               transform=transform)
 
     # Create Valid Dataset
     valid_dataset = TSDataset(dataset_name=cfg.DATASET.NAME.lower(),
-                              task_type=cfg.DATASET.TASK.lower(),
                               annotations=df_valid,
                               root_path=data_path,
                               transform=transform)
 
     # Create Test Dataset
     test_dataset = TSDataset(dataset_name=cfg.DATASET.NAME.lower(),
-                             task_type=cfg.DATASET.TASK.lower(),
                              annotations=df_test,
                              root_path=data_path,
                              transform=transform)
@@ -439,7 +404,7 @@ def one_epoch(params, mode):
     class_recs = []
 
     # Create Metrics object
-    metrics = CMetrics(class_names)
+    metrics = Metrics(class_names)
 
     # Train
     if mode:
