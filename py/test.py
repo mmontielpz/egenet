@@ -15,10 +15,10 @@ from config import (
     cfg, map_gtsrb_class_by_id, map_lisa_class_by_id
 )
 
-from modules.backbone import build_backbone
+from modules.model import build_model
 
 from modules.utils import (
-    pkl, _init_logger, get_path, get_num_classes,
+    pkl, _init_logger, get_path, get_num_classes, set_model_cfg
 )
 
 from modules.mltools import (
@@ -43,13 +43,22 @@ def test(cfg, logger):
     # Getting train path
     train_path = get_path("train")
 
+    # Get model name
+    model_name = cfg.DATASET.NAME.lower() + "_" + cfg.MODEL.NAME
+
+    # Read saved model configuration
+    saved_model_cfg = train_path + model_name + "_cfg.pkl"
+    saved_model_cfg = pkl(saved_model_cfg, {}, mode=False)
+
+    # Load model configuration
+    cfg = set_model_cfg(saved_model_cfg, cfg)
+
     # Build model
-    model = build_backbone(cfg)
+    model = build_model(cfg)
     logger.info('Model built')
 
     # Loading model weights
-    model_name = cfg.DATASET.NAME.lower() + "_" + cfg.MODEL.BACKBONE_NAME + ".pth"
-    ckp_model = train_path + model_name
+    ckp_model = train_path + model_name + ".pth"
 
     ckp_cfg = {}
     ckp_cfg["model_ckp"] = ckp_model
@@ -122,12 +131,10 @@ def main(args):
 
     # Dataset configuration
     cfg.DATASET.NAME = args.dataset_name
-    cfg.DATASET.TASK = args.dataset_task
     cfg.DATASET.NUM_CLASSES = get_num_classes(cfg.DATASET.NAME)
 
     # Model configuration
-    cfg.MODEL.BACKBONE_NAME = 'nca'
-    cfg.MODEL.BACKBONE_MODE = True
+    cfg.MODEL.NAME = "nca"
 
     # Training
     test_out = test(cfg, _logger)
@@ -143,8 +150,6 @@ if __name__ == "__main__":
 
     parser.add_argument('--dataset_name', type=str, default='lisaC',
                         help='Specify dataset name')
-    parser.add_argument('--dataset_task', type=str, default='C',
-                        help='Specify dataset type')
 
     args = parser.parse_args()
 

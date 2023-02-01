@@ -98,25 +98,15 @@ def _init_logger(logger_name):
     logger.addHandler(handler)
 
 
-def get_model_info(model_cfg=None, model=None):
+def set_model_cfg(new_cfg, model_cfg):
 
     # Set model configuration
-    if not model_cfg:
+    model_cfg.INIT_EXP_RATIO = new_cfg["init_exp_ratio"]
+    model_cfg.EXP_RATIO = new_cfg["exp_ratio"]
+    model_cfg.MAX_FEATURES = new_cfg["max_fts"]
+    model_cfg.MIN_FEATURES_RATIO = new_cfg["min_fts_ratio"]
 
-        # Read model configuration
-        model = pkl(model, model_cfg)
-
-    else:
-
-        # Set model configuration
-        model.MODEL.INIT_EXP_RATIO = model_cfg["init_exp_ratio"]
-        model.MODEL.EXP_RATIO = model_cfg["exp_ratio"]
-        model.MODEL.MAX_FEATURES = model_cfg["max_fts"]
-        model.MODEL.MIN_FEATURES_RATIO = model_cfg["min_fts_ratio"]
-        model.MODEL.ENCODED_BLOCKS = model_cfg["encoded_blocks"]
-        model.MODEL.ENCODER_FMAPOUT = model_cfg["encoder_fmapout"]
-
-    return model
+    return model_cfg
 
 
 def count_samples(dataset_name, data_frame):

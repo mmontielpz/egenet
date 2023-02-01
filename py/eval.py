@@ -251,7 +251,6 @@ def main(args):
 
     # Dataset configuration
     cfg.DATASET.NAME = args.dataset_name
-    cfg.DATASET.TASK = args.dataset_task
     cfg.DATASET.NUM_CLASSES = get_num_classes(cfg.DATASET.NAME)
 
     # Getting results
@@ -264,8 +263,6 @@ if __name__ == "__main__":
 
     parser.add_argument('--dataset_name', type=str, default='lisaC',
                         help='Specify dataset name')
-    parser.add_argument('--dataset_task', type=str, default='C',
-                        help='Specify dataset type')
 
     args = parser.parse_args()
 

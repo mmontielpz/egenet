@@ -199,7 +199,7 @@ def main(args):
 
     plot_config(plot_cfg)
 
-    plot_class_dist(fig_name, dataset_name, class_samples, 0.75)
+    plot_class_dist(dataset_name, class_samples, 0.75, fig_name)
     _logger.info('Plotting class distribution')
 
 
@@ -207,8 +207,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument('--dataset_name', type=str, default='lisaC',
                         help='Specify dataset name')
-    parser.add_argument('--dataset_task', type=str, default='C',
-                        help='Specify dataset type')
 
     args = parser.parse_args()
 

@@ -16,7 +16,7 @@ from config import (
     cfg, map_gtsrb_class_by_id, map_lisa_class_by_id
 )
 
-from modules.backbone import build_backbone
+from modules.model import build_model
 
 from modules.utils import (
     pkl, _init_logger, get_path, get_num_classes,
@@ -44,7 +44,7 @@ def train(cfg, logger):
     train_path = get_path("train")
 
     # Build model
-    model = build_backbone(cfg)
+    model = build_model(cfg)
     logger.info('Model built')
 
     # Building loss fn and optimizer
@@ -93,11 +93,12 @@ def save_train_res(cfg, train_out, logger):
     dict_losses = train_out["losses"]
     train_path = get_path('train')
 
-    model_name = cfg.DATASET.NAME.lower() + "_" + cfg.MODEL.BACKBONE_NAME + ".pth"
-    ckp_model = train_path + model_name
+    # Save model weights
+    model_name = cfg.DATASET.NAME.lower() + "_" + cfg.MODEL.NAME
+    ckp_model = train_path + model_name + ".pth"
 
     checkpoint = {
-        'arch': cfg.MODEL.BACKBONE_NAME,
+        'arch': cfg.MODEL.NAME,
         'epoch': len(dict_losses["train_losses"]),
         'valid_f1score': dict_losses["valid_f1scores"][-1],
         'model_state_dict': model.state_dict(),
@@ -105,6 +106,18 @@ def save_train_res(cfg, train_out, logger):
         # 'optimizer_state_dict': optimizer.state_dict(),
         'class_id_to_name': model.class_id_to_name
     }
+
+    # Save model configuration
+    model_cfg = {
+        "init_exp_ratio": cfg.MODEL.INIT_EXP_RATIO,
+        "exp_ratio": cfg.MODEL.EXP_RATIO,
+        "max_fts": cfg.MODEL.MAX_FEATURES,
+        "min_fts_ratio": cfg.MODEL.MIN_FEATURES_RATIO
+    }
+
+    # Save the model configuration
+    pkl_file = train_path + model_name + "_cfg.pkl"
+    pkl(pkl_file, model_cfg, mode=True)
 
     # Saving checkpoint
     torch.save(checkpoint, ckp_model)
@@ -132,7 +145,6 @@ def main(args):
 
     # Dataset configuration
     cfg.DATASET.NAME = args.dataset_name
-    cfg.DATASET.TASK = args.dataset_task
     cfg.DATASET.NUM_CLASSES = get_num_classes(cfg.DATASET.NAME)
 
     # Solver configuration
@@ -140,8 +152,7 @@ def main(args):
     cfg.SOLVER.EPOCHS = args.num_epochs
 
     # Model configuration
-    cfg.MODEL.BACKBONE_NAME = 'nca'
-    cfg.MODEL.BACKBONE_MODE = True
+    cfg.MODEL.NAME = 'nca'
 
     # Training
     train_out = train(cfg, _logger)
@@ -157,8 +168,6 @@ if __name__ == "__main__":
 
     parser.add_argument('--dataset_name', type=str, default='lisaC',
                         help='Specify dataset name')
-    parser.add_argument('--dataset_task', type=str, default='C',
-                        help='Specify dataset type')
     parser.add_argument('--num_epochs', type=int, default=25,
                         help='Set the number of epochs')
 

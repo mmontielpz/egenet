@@ -109,7 +109,7 @@ def show_batch(n_samples, samples, ax=None):
     plt.show()
 
 
-def plot_class_dist(fig_name, dataset_name, class_samples, bar_w=0.75):
+def plot_class_dist(dataset_name, class_samples, bar_w=0.75, fig_name=None):
 
     if len(class_samples) == 0:
         raise ValueError("Empty class samples")
