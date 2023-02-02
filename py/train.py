@@ -170,6 +170,8 @@ if __name__ == "__main__":
                         help='Specify dataset name')
     parser.add_argument('--num_epochs', type=int, default=25,
                         help='Set the number of epochs')
+    parser.add_argument('--model_name', type=str, default='nca',
+                        help='Specify model name')
 
     args = parser.parse_args()
 

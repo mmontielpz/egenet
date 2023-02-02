@@ -17,13 +17,13 @@ def build_model(cfg):
     elif cfg.MODEL.NAME.lower() == 'mobilenetv3':
         model = models.mobilenet_v3_small(weights='DEFAULT')
 
-        for name, param in model.name_parameters():
+        for name, param in model.named_parameters():
             if("bn" not in name):
                 param.requires_grad = False
 
         model.classifier[-1] = nn.Sequential(
             nn.Linear(in_features=model.classifier[-1].in_features,
-                      out_features=model.classifer[-1].in_features),
+                      out_features=model.classifier[-1].in_features),
             nn.ReLU(),
             nn.Dropout(),
             nn.Linear(in_features=model.classifier[-1].in_features,
@@ -108,7 +108,6 @@ class NCA(nn.Module):
                 x = layer(x)
 
         return x
-
 
 
 ### Test Model ###

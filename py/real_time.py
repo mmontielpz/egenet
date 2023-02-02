@@ -10,13 +10,18 @@ import logging
 import argparse
 
 import pandas as pd
+
 import torch.cuda as cuda
 import torch.backends.cudnn as cudnn
 
-from config import cfg
+from config import cfg, hooks
+
+from modules.model import build_model
+from modules.mltools import load_ckp
+from modules.performance import ModelPerformance
 
 from modules.utils import (
-    pkl, _init_logger, get_path, get_num_classes
+    pkl, _init_logger, get_path, set_model_cfg, get_num_classes
 )
 
 # Ignore noqa pep8
@@ -25,187 +30,113 @@ assert pathmagic
 cudnn.benchmark = True
 
 
-def get_results(cfg, logger):
+def read_model(cfg, logger):
 
-    # Getting main paths
-    train_path = get_path('train')
-    res_path = get_path('results')
+    # Getting train path
+    train_path = get_path("train")
 
-    # Setting pickle name
-    pkl_name = cfg.DATASET.NAME + "_train_losses.pkl"
-    pkl_file = train_path + pkl_name
+    # Check if custom model or state-of-the-art model
+    if cfg.MODEL.NAME == "nca":
 
-    # Get losses to a dictionary
-    dict_losses = {}
-    dict_losses = pkl(pkl_file, dict_losses, False)
+        # Get model name
+        model_name = cfg.DATASET.NAME.lower() + "_" + cfg.MODEL.NAME
 
-    # Save losses
-    svg_file = train_path + cfg.DATASET.NAME + "_train_eval_losses.png"
-    plot_curves(dict_losses, "loss", svg_file, debug=False)
-    logger.info('Losses saved')
+        # Read saved model configuration
+        saved_model_cfg = train_path + model_name + "_cfg.pkl"
+        saved_model_cfg = pkl(saved_model_cfg, {}, mode=False)
 
-    # Save f1-scores
-    svg_file = train_path + cfg.DATASET.NAME + "_train_eval_f1scores.png"
-    plot_curves(dict_losses, "f1score", svg_file, debug=False)
-    logger.info('F1scores saved')
+        # Load model configuration
+        cfg = set_model_cfg(saved_model_cfg, cfg)
+        logger.info('Model configuration loaded')
 
-    # Reading test results
-    test_res = res_path + cfg.DATASET.NAME + "_test_res.pkl"
-    test_metrics = {}
-    test_metrics = pkl(test_res, test_metrics, False)
+    # Build model
+    model = build_model(cfg)
+    logger.info('Model built')
 
-    # Getting confusion matrix
-    test_cm = test_metrics.cm
-    svg_file = res_path + cfg.DATASET.NAME + "_cm.png"
-    plot_cm(test_cm, svg_file, cfg.DATASET.NUM_CLASSES, debug=False)
-    logger.info('Confusion Matrix saved')
+    # Check if custom model or state-of-the-art model
+    if cfg.MODEL.NAME == "nca":
+
+        # Loading model weights
+        ckp_model = train_path + model_name + ".pth"
+
+        ckp_cfg = {}
+        ckp_cfg["model_ckp"] = ckp_model
+        ckp_cfg["model"] = model
+        ckp_cfg["cfg"] = cfg
+
+        # Load weights
+        model = load_ckp(ckp_cfg, mode=False)
+        logger.info('Model weights loaded')
+
+    # Send model to device
+    model = model.to(cfg.MODEL.DEVICE)
+
+    return model
 
 
-    ### TODO: Need to check and fix
+def benchmark(berk_cfg):
 
-    """
+    # Get benchmark configuration
+    cfg = berk_cfg["cfg"]
+    logger = berk_cfg["logger"]
+    batch_size = berk_cfg["batch_size"]
+    img_size = berk_cfg["img_size"]
+    hooks = berk_cfg["hooks"]
 
-    plot_cfg = {
-        "font.family": "sans-serif",
-        "font.weight": "normal",
-        "axes.labelweight": "normal",
-        "lines.markersize": 2,
-        "axes.labelsize": 16,
-        "xtick.labelsize": 16,
-        "ytick.labelsize": 16,
-        "legend.fontsize": 16,
-        "legend.title_fontsize": 16,
-        "text.usetex": True,
-        "figure.figsize": [8, 8],
-        "figure.dpi": 300,
-    }
+    # Read model
+    model = read_model(cfg, logger)
 
-    plot_config(plot_cfg)
+    # Create stats object to obtain model performance
+    perf = ModelPerformance(hooks)
 
-    # Get top 5 majority and minority class samples
-    minor_samples, major_samples = topk_samples(cfg)
+    # Benchmarking model (Batch size 32)
+    infer_time, flops, mac, memf = perf.model_benchmark(
+        model, input_shape=(batch_size, 3, img_size, img_size))
 
-    # Get minor and major class ids
-    minor_class_ids = list(minor_samples.keys())
-    # major_class_ids = list(major_samples.keys())
+    # Get total model parameters
+    model_params = perf.get_tot_params()
 
-    # TODO: Debugging
-    test_metrics.get_cm_cases()
+    # Clean all memory
+    gc.collect()
+    cuda.empty_cache()
+    del model
 
-    gt_classes = []
-    pred_classes = []
-    prob_classes = []
+    berk = {}
+    berk["batch_size"] = batch_size
+    berk["img_size"] = img_size
+    berk["model_name"] = cfg.MODEL.NAME
+    berk["params"] = model_params
+    berk["infer_time"] = infer_time
+    berk["flops"] = flops
+    berk["mac"] = mac
+    berk["memf"] = memf
 
-    # For each class get gts, preds and probs
-    for class_id in minor_class_ids:
+    # Reset performance
+    perf.reset_performance()
+    del perf
 
-        # Get indices for class
-        idxs = list(np.where(np.array(test_metrics.gt_values) == class_id)[0])
+    return berk
 
-        # Getting gt, pred and prob of specific class
-        gt_class_values = [test_metrics.gt_values[idx] for idx in idxs]
-        pred_class_values = [test_metrics.pred_values[idx] for idx in idxs]
-        prob_class_values = [test_metrics.prob_values[idx] for idx in idxs]
 
-        # Get idxs
-        gt_classes += gt_class_values
-        pred_classes += pred_class_values
-        prob_classes += prob_class_values
+def add_results(data, df):
 
-    # Select random minor class
-    minor_class_idx = random.randint(0, 4)
-    minor_class_id = minor_class_ids[minor_class_idx]
+    col_names = ['batch size', 'img size', 'model', 'params (M)', 'flops (M)',
+                 'mac (M)', 'memory footprint (mb)', 'inference time (ms)']
 
-    print(f'minor class id: {minor_class_id}')
+    # Append data
+    df = df.append(pd.DataFrame(
+        [[data["batch_size"], data["img_size"], data["model_name"],
+         data["params"], data["flops"], data["mac"], data["memf"],
+         data["infer_time"]]], columns=col_names), ignore_index=True)
 
-    ### TODO: debugging with dummy data
+    return df
 
-    # Creating dummy data
-    gts = random.choices([0, 1], k=10)
-    preds = random.choices([0, 1], k=10)
-    probs = [random.uniform(0, 1) for _ in range(10)]
-    th_vec = np.arange(0.0, 1.05, 0.05)
 
-    col_names = ['gt', 'pred', 'prob', 'th',
-                 'tp', 'fp', 'tn', 'fn',
-                 'tpr', 'fpr']
+def save_results(cfg, logger, berk):
+    pass
 
-    df = pd.DataFrame(columns=col_names)
-
-    obs = {
-        "tp": 0,
-        "fp": 0,
-        "tn": 0,
-        "fn": 0,
-        "tpr": 0,
-        "fpr": 0
-    }
-
-    # Computing roc points
-    roc_points = []
-    for th in th_vec:
-
-        for gt, pred, prob in zip(gts, preds, probs):
-
-            # Compute observations
-            obs = compute_observation(obs, 1, gt, pred, prob, th)
-
-            # Getting true positive rate and false positive rate
-            tpr = compute_tpr(obs["tp"], obs["fn"])
-            fpr = compute_fpr(obs["fp"], obs["tn"])
-
-            obs["tpr"] = tpr
-            obs["fpr"] = fpr
-
-            # Save data info
-            data = [gt, pred, prob, th,
-                    obs["tp"], obs["fp"], obs["fn"], obs["tn"],
-                    obs["tpr"], obs["fpr"]]
-
-            # print(data)
-
-            # Append data
-            # df = pd.DataFrame([data], columns=col_names)
-            df = df.append(pd.DataFrame([data], columns=col_names),
-                           ignore_index=True)
-
-            # Adding roc points
-            roc_points.append([fpr, tpr])
-
-    print(df)
-
-    # gt_classes = [1 if i == minor_class_id else 0 for i in gt_classes]
-    # pred_classes = [1 if i == minor_class_id else 0 for i in pred_classes]
-
-    # Getting roc points
-    roc_points = compute_class_roc(minor_class_id, gt_classes,
-                                   pred_classes, prob_classes)
-
-    # Getting auc
-    auc = compute_auc(roc_points)
-
-    roc_points = np.asarray(roc_points)
-
-    fprs = roc_points[:, 1]
-    tprs = roc_points[:, 0]
-
-    # Getting tprs and fprs
-    # svg_file = res_path + cfg.DATASET.NAME + "_minor_multiclass_auroc.png"
-    svg_file = res_path + cfg.DATASET.NAME + "_minor_class_" + \
-        str(minor_class_id) + "_auroc.png"
-
-    plot_class_auc_roc(tprs, fprs, auc, svg_file, debug=False)
-
-    # data = {}
-    # data["gt"] = test_metrics.gt_values
-    # data["pred"] = test_metrics.pred_values
-    # data["prob"] = test_metrics.prob_values
-
-    # svg_file = res_path + cfg.DATASET.NAME + "_minor_multiclass_auroc.png"
-    # plot_multiclass_auc_roc(minor_class_ids, data, thresholds,
-    #                         svg_file, debug=False)
-
-    """
+    # col_names = ['model', 'params (M)', 'flops (M)', 'mac (M)', 'memory footprint (mb)', 'inference time (ms)']
+    # df_perf = pd.DataFrame(columns=col_names)
 
 
 def main(args):
@@ -223,16 +154,48 @@ def main(args):
     cuda.empty_cache()
 
     # Dataset configuration
+    cfg.MODEL.NAME = args.model_name
     cfg.DATASET.NAME = args.dataset_name
-    cfg.DATASET.TASK = args.dataset_task
     cfg.DATASET.NUM_CLASSES = get_num_classes(cfg.DATASET.NAME)
 
-    # Get model configuration
+    # Set benchmark configuration
+    berk_cfg = {
+        "cfg": cfg,
+        "logger": _logger,
+        "batch_size": 32,
+        "img_size": 256,
+        "hooks": hooks
+    }
 
+    # Make benchmarking batch size (32)
+    berk = benchmark(berk_cfg)
+    _logger.info('Benchmark with batch size of 32')
 
-    # Getting results
-    get_results(cfg, _logger)
-    _logger.info('Evaluation finished')
+    # Create data frame
+    col_names = ['batch size', 'img size', 'model', 'params (M)', 'flops (M)',
+                 'mac (M)', 'memory footprint (mb)', 'inference time (ms)']
+
+    # Create data frame
+    df_perf = pd.DataFrame(columns=col_names)
+
+    # Add benchmark results
+    res_perf = add_results(berk, df_perf)
+    _logger.info('Adding benchmark results')
+
+    # Make benchmarking batch size (1)
+    berk_cfg["batch_size"] = 1
+    berk = benchmark(berk_cfg)
+    _logger.info('Benchmark with batch size of 1')
+
+    # Add benchmark results
+    res_perf = add_results(berk, res_perf)
+    _logger.info('Adding benchmark results')
+
+    # Save benchmark results
+    results_path = get_path("results")
+    csv_metrics = results_path + cfg.MODEL.NAME + "_perf_metrics.csv"
+    res_perf.to_csv(csv_metrics)
+    _logger.info('Adding benchmark results')
 
 
 if __name__ == "__main__":
@@ -240,8 +203,9 @@ if __name__ == "__main__":
 
     parser.add_argument('--dataset_name', type=str, default='lisaC',
                         help='Specify dataset name')
-    parser.add_argument('--dataset_task', type=str, default='C',
-                        help='Specify dataset type')
+
+    parser.add_argument('--model_name', type=str, default='nca',
+                        help='Specify model name')
 
     args = parser.parse_args()
 
