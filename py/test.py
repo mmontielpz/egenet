@@ -115,6 +115,26 @@ def save_test_out(cfg, test_out, logger):
     logger.info('Test output saved')
 
 
+def test_model(args, _logger):
+
+    # Cleaning memory
+    gc.collect()
+    cuda.empty_cache()
+
+    # Dataset configuration
+    cfg.DATASET.NAME = args.dataset_name
+    cfg.DATASET.NUM_CLASSES = get_num_classes(cfg.DATASET.NAME)
+
+    # Model configuration
+    cfg.MODEL.NAME = "nca"
+
+    # Testing
+    test_out = test(cfg, _logger)
+
+    # Saving results
+    save_test_out(cfg, test_out, _logger)
+
+
 def main(args):
 
     # Cleaning screen

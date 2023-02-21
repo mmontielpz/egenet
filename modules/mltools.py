@@ -562,10 +562,10 @@ def one_epoch(params, mode):
 
         epoch_metrics = {}
         epoch_metrics["metrics"] = metrics
-        epoch_metrics["epoch_loss"] = epoch_loss
-        epoch_metrics["epoch_macro_prec"] = epoch_macro_prec
-        epoch_metrics["epoch_macro_rec"] = epoch_macro_rec
-        epoch_metrics["epoch_macro_f1score"] = epoch_macro_f1score
+        epoch_metrics["loss"] = epoch_loss
+        epoch_metrics["prec"] = epoch_macro_prec
+        epoch_metrics["rec"] = epoch_macro_rec
+        epoch_metrics["f1score"] = epoch_macro_f1score
 
         return epoch_metrics
 
@@ -682,12 +682,12 @@ def testing(params):
     epoch_metrics = one_epoch(params, False)
 
     # Extract epoch metrics
-    loss = epoch_metrics["epoch_loss"]
-    f1score = epoch_metrics["epoch_macro_f1score"]
+    loss = epoch_metrics["loss"]
+    f1score = epoch_metrics["f1score"]
 
     print(f'| Test Loss {loss}| Macro F1-Score {f1score}\n')
 
-    return epoch_metrics["metrics"]
+    return epoch_metrics
 
 
 def model_probs(model_outputs):

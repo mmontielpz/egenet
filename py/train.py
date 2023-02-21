@@ -129,6 +129,30 @@ def save_train_res(cfg, train_out, logger):
     logger.info('Losses saved')
 
 
+def train_model(args, _logger):
+
+    # Cleaning memory
+    gc.collect()
+    cuda.empty_cache()
+
+    # Dataset configuration
+    cfg.DATASET.NAME = args.dataset_name
+    cfg.DATASET.NUM_CLASSES = get_num_classes(cfg.DATASET.NAME)
+
+    # Solver configuration
+    cfg.SOLVER.LOSS_FN = 'focal'
+    cfg.SOLVER.EPOCHS = args.num_epochs
+
+    # Model configuration
+    cfg.MODEL.NAME = 'nca'
+
+    # Training
+    train_out = train(cfg, _logger)
+
+    # Saving results
+    save_train_res(cfg, train_out, _logger)
+
+
 def main(args):
 
     # Cleaning screen

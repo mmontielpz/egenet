@@ -35,6 +35,59 @@ from modules.vis import (
 assert pathmagic
 
 
+def get_general_results(data):
+
+    train_res = data["train"]
+    valid_res = data["valid"]
+    test_f1score = data["test"]
+
+    train_f1score = train_res[-1]
+    train_f1score = float(train_f1score)
+    train_f1score = round(train_f1score, 4)
+
+    valid_f1score = valid_res[-1]
+    valid_f1score = float(valid_f1score)
+    valid_f1score = round(valid_f1score, 4)
+
+    res = {}
+
+    res["train_f1score"] = train_f1score
+    res["valid_f1score"] = valid_f1score
+    res["test_f1score"] = test_f1score
+
+    return res
+
+
+def get_macro_res(data):
+
+
+
+
+    col_names = ['classes', 'prec', 'rec', 'f1-score']
+
+df_metrics = pd.DataFrame(columns=col_names)
+
+minor_class_ids = list(minor_classes.keys())
+
+precs = []
+recs = []
+f1scores = []
+
+# for class_id in minor_class_ids:
+for class_id in range(cfg.DATASET.NUM_CLASSES):
+
+    # Getting prec, rec and f1-score for specific class
+    prec = test_metrics.compute_class_prec(class_id)
+    rec = test_metrics.compute_class_rec(class_id)
+    f1score = test_metrics.compute_class_f1score(class_id)
+
+    precs.append(prec)
+    recs.append(rec)
+    f1scores.append(f1score)
+
+"""
+
+
 def get_results(cfg, logger):
 
     plot_cfg = {
@@ -63,17 +116,17 @@ def get_results(cfg, logger):
     pkl_file = train_path + pkl_name
 
     # Get losses to a dictionary
-    dict_losses = {}
-    dict_losses = pkl(pkl_file, dict_losses, False)
+    train_metrics = {}
+    train_metrics = pkl(pkl_file, train_metrics, False)
 
     # Save losses
     svg_file = train_path + cfg.DATASET.NAME + "_train_eval_losses.png"
-    plot_curves(dict_losses, "loss", svg_file, debug=False)
+    plot_curves(train_metrics, "loss", svg_file, debug=False)
     logger.info('Losses saved')
 
     # Save f1-scores
     svg_file = train_path + cfg.DATASET.NAME + "_train_eval_f1scores.png"
-    plot_curves(dict_losses, "f1score", svg_file, debug=False)
+    plot_curves(train_metrics, "f1score", svg_file, debug=False)
     logger.info('F1scores saved')
 
     # Reading test results
@@ -82,13 +135,23 @@ def get_results(cfg, logger):
     test_metrics = pkl(test_res, test_metrics, False)
 
     # Getting confusion matrix
-    test_cm = test_metrics.cm
+    test_cm = test_metrics["metrics"].cm
     svg_file = res_path + cfg.DATASET.NAME + "_cm.png"
     plot_cm(test_cm, svg_file, cfg.DATASET.NUM_CLASSES, debug=False)
     logger.info('Confusion Matrix saved')
 
+    # General Results
+    gen_res = {}
+    gen_res["train"] = train_metrics["train_f1scores"]
+    gen_res["valid"] = train_metrics["valid_f1scores"]
+    gen_res["test"] = test_metrics["f1score"]
+
+    res = get_general_results(gen_res)
+
+    print(res)
 
     ### TODO: Need to check and fix
+
 
     """
 
@@ -233,6 +296,22 @@ def get_results(cfg, logger):
     #                         svg_file, debug=False)
 
     """
+
+
+#  Py script func
+def evaluation(args, _logger):
+
+    # Cleaning memory
+    gc.collect()
+    cuda.empty_cache()
+
+    # Dataset configuration
+    cfg.DATASET.NAME = args.dataset_name
+    cfg.DATASET.NUM_CLASSES = get_num_classes(cfg.DATASET.NAME)
+
+    # Getting results
+    get_results(cfg, _logger)
+
 
 
 def main(args):
