@@ -63,16 +63,22 @@ def get_macro_res(test, samples, eval_type="minor"):
     col_names = [eval_type, 'f1-score', 'prec', 'rec']
     df_metrics = pd.DataFrame(columns=col_names)
 
-    # Getting samples type
-    samples = samples[eval_type]
+    if eval_type.lower() != "all":
 
-    class_ids = list(samples.keys())
+        # Getting samples type
+        samples = samples[eval_type]
+        class_ids = list(samples.keys())
+
+    else:
+
+        # Getting the number of classes
+        num_classes = get_num_classes(cfg.DATASET.NAME)
+        class_ids = list(class_id for class_id in range(num_classes))
 
     precs = []
     recs = []
     f1scores = []
 
-    # for class_id in minor_class_ids:
     for class_id in class_ids:
 
         # Getting prec, rec and f1-score for specific class
@@ -187,15 +193,14 @@ def get_results(cfg, logger):
     top_samples = get_top_samples(cfg.DATASET.NAME)
 
     ### TODO: ALL CLASSES (minor, major, all)
-    # Getting macro minor results
+    # Getting all general results
     minor_res = get_macro_res(test_metrics["metrics"],
-                              top_samples, eval_type="minor")
+                              top_samples, eval_type="all")
 
     # Save evaluation results
     results_path = get_path("results")
-    csv_metrics = results_path + cfg.DATASET.NAME + "_minor_eval_metrics.csv"
+    csv_metrics = results_path + cfg.DATASET.NAME + "_all_eval_metrics.csv"
     minor_res.to_csv(csv_metrics)
-
 
     # Getting macro minor results
     minor_res = get_macro_res(test_metrics["metrics"],
