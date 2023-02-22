@@ -482,10 +482,10 @@ def one_epoch(params, mode):
         epoch_macro_f1score = round(epoch_macro_f1score, 4)
 
         epoch_metrics = {}
-        epoch_metrics["epoch_loss"] = epoch_loss
-        epoch_metrics["epoch_macro_prec"] = epoch_macro_prec
-        epoch_metrics["epoch_macro_rec"] = epoch_macro_rec
-        epoch_metrics["epoch_macro_f1score"] = epoch_macro_f1score
+        epoch_metrics["loss"] = epoch_loss
+        epoch_metrics["prec"] = epoch_macro_prec
+        epoch_metrics["rec"] = epoch_macro_rec
+        epoch_metrics["f1score"] = epoch_macro_f1score
 
         return model, epoch_metrics
 
@@ -623,8 +623,8 @@ def training(params):
         cuda.synchronize()
 
         # Extracting train epoch metrics
-        train_loss = epoch_metrics["epoch_loss"]
-        train_f1score = epoch_metrics["epoch_macro_f1score"]
+        train_loss = epoch_metrics["loss"]
+        train_f1score = epoch_metrics["f1score"]
 
         # Calculate total time per epoch
         epoch_time = start_train.elapsed_time(end_train)
@@ -642,8 +642,10 @@ def training(params):
         epoch_metrics = one_epoch(params, False)
 
         # Extracting valid epoch metrics
-        valid_loss = epoch_metrics["epoch_loss"]
-        valid_f1score = epoch_metrics["epoch_macro_f1score"]
+        valid_loss = epoch_metrics["loss"]
+        valid_f1score = epoch_metrics["f1score"]
+        valid_rec = epoch_metrics["rec"]
+        valid_prec = epoch_metrics["prec"]
 
         # Adding losses
         train_losses.append(train_loss)
@@ -669,6 +671,11 @@ def training(params):
     dict_losses["train_f1scores"] = train_f1scores
     dict_losses["valid_losses"] = valid_losses
     dict_losses["valid_f1scores"] = valid_f1scores
+
+    # Saving valid results
+    dict_losses["valid_macro_f1score"] = valid_f1score
+    dict_losses["valid_macro_rec"] = valid_rec
+    dict_losses["valid_macro_prec"] = valid_prec
 
     return dict_losses
 

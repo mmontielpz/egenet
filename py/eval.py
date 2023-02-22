@@ -59,31 +59,27 @@ def get_general_results(data):
 
 
 def get_macro_res(data):
-
-
-
-
     col_names = ['classes', 'prec', 'rec', 'f1-score']
 
-df_metrics = pd.DataFrame(columns=col_names)
+    df_metrics = pd.DataFrame(columns=col_names)
 
-minor_class_ids = list(minor_classes.keys())
+    minor_class_ids = list(minor_classes.keys())
 
-precs = []
-recs = []
-f1scores = []
+    precs = []
+    recs = []
+    f1scores = []
 
-# for class_id in minor_class_ids:
-for class_id in range(cfg.DATASET.NUM_CLASSES):
+    # for class_id in minor_class_ids:
+    for class_id in range(cfg.DATASET.NUM_CLASSES):
 
-    # Getting prec, rec and f1-score for specific class
-    prec = test_metrics.compute_class_prec(class_id)
-    rec = test_metrics.compute_class_rec(class_id)
-    f1score = test_metrics.compute_class_f1score(class_id)
+        # Getting prec, rec and f1-score for specific class
+        prec = test_metrics.compute_class_prec(class_id)
+        rec = test_metrics.compute_class_rec(class_id)
+        f1score = test_metrics.compute_class_f1score(class_id)
 
-    precs.append(prec)
-    recs.append(rec)
-    f1scores.append(f1score)
+        precs.append(prec)
+        recs.append(rec)
+        f1scores.append(f1score)
 
 """
 
@@ -152,9 +148,7 @@ def get_results(cfg, logger):
 
     ### TODO: Need to check and fix
 
-
     """
-
     plot_cfg = {
         "font.family": "sans-serif",
         "font.weight": "normal",
@@ -294,7 +288,6 @@ def get_results(cfg, logger):
     # svg_file = res_path + cfg.DATASET.NAME + "_minor_multiclass_auroc.png"
     # plot_multiclass_auc_roc(minor_class_ids, data, thresholds,
     #                         svg_file, debug=False)
-
     """
 
 
