@@ -17,7 +17,8 @@ import torch.cuda as cuda
 from config import cfg
 
 from modules.utils import (
-    pkl, _init_logger, get_path, get_num_classes
+    pkl, _init_logger, get_path, get_num_classes,
+    count_samples, get_major_minor_classes
 )
 
 from modules.mltools import (
@@ -35,53 +36,81 @@ from modules.vis import (
 assert pathmagic
 
 
-def get_general_results(data):
+def get_top_samples(dataset_name, num_samples=5):
 
-    train_res = data["train"]
-    valid_res = data["valid"]
-    test_f1score = data["test"]
+    # Read dataset
+    dataset_path = "/workspace/nca2022/data/" + dataset_name + "/"
+    csv_dataset = dataset_path + "gt_dataset.csv"
+    df_dataset = pd.read_csv(csv_dataset, sep=";", engine="python")
 
-    train_f1score = train_res[-1]
-    train_f1score = float(train_f1score)
-    train_f1score = round(train_f1score, 4)
+    # Get samples by class
+    class_samples = count_samples(dataset_name, df_dataset)
 
-    valid_f1score = valid_res[-1]
-    valid_f1score = float(valid_f1score)
-    valid_f1score = round(valid_f1score, 4)
+    # Getting minor and major class samples
+    minor_classes, major_classes = get_major_minor_classes(class_samples,
+                                                           num_samples)
+    # top samples
+    top_samples = {}
 
-    res = {}
+    top_samples["minor"] = minor_classes
+    top_samples["major"] = major_classes
 
-    res["train_f1score"] = train_f1score
-    res["valid_f1score"] = valid_f1score
-    res["test_f1score"] = test_f1score
-
-    return res
+    return top_samples
 
 
-def get_macro_res(data):
-    col_names = ['classes', 'prec', 'rec', 'f1-score']
+def get_macro_res(test, samples, eval_type="minor"):
 
+    col_names = [eval_type, 'f1-score', 'prec', 'rec']
     df_metrics = pd.DataFrame(columns=col_names)
 
-    minor_class_ids = list(minor_classes.keys())
+    # Getting samples type
+    samples = samples[eval_type]
+
+    class_ids = list(samples.keys())
 
     precs = []
     recs = []
     f1scores = []
 
     # for class_id in minor_class_ids:
-    for class_id in range(cfg.DATASET.NUM_CLASSES):
+    for class_id in class_ids:
 
         # Getting prec, rec and f1-score for specific class
-        prec = test_metrics.compute_class_prec(class_id)
-        rec = test_metrics.compute_class_rec(class_id)
-        f1score = test_metrics.compute_class_f1score(class_id)
+        prec = test.compute_class_prec(class_id)
+        rec = test.compute_class_rec(class_id)
+        f1score = test.compute_class_f1score(class_id)
 
         precs.append(prec)
         recs.append(rec)
         f1scores.append(f1score)
 
-"""
+    # Convert to np array
+    prec = np.array(precs)
+    rec = np.array(rec)
+    f1score = np.array(f1scores)
+
+    # Getting mean
+    prec = np.mean(prec)
+    rec = np.mean(rec)
+    f1score = np.mean(f1score)
+
+    # Rounding results
+    prec = round(prec, 4)
+    rec = round(rec, 4)
+    f1score = round(f1score, 4)
+
+    res = {}
+
+    res["prec"] = prec
+    res["rec"] = rec
+    res["f1score"] = f1score
+
+    # Append data
+    df_metrics = df_metrics.append(pd.DataFrame(
+        [[eval_type, f1score, prec, rec]],
+        columns=col_names), ignore_index=True)
+
+    return df_metrics
 
 
 def get_results(cfg, logger):
@@ -138,17 +167,60 @@ def get_results(cfg, logger):
 
     # General Results
     gen_res = {}
+
+    gen_res["valid_f1score"] = train_metrics["valid_macro_f1score"]
+    gen_res["valid_prec"] = train_metrics["valid_macro_prec"]
+    gen_res["valid_rec"] = train_metrics["valid_macro_rec"]
+
+    gen_res["test_f1score"] = test_metrics["f1score"]
+    gen_res["test_prec"] = test_metrics["prec"]
+    gen_res["test_rec"] = test_metrics["rec"]
+
+    gen_res = {}
+    gen_res = {}
+
     gen_res["train"] = train_metrics["train_f1scores"]
     gen_res["valid"] = train_metrics["valid_f1scores"]
     gen_res["test"] = test_metrics["f1score"]
 
-    res = get_general_results(gen_res)
+    # Get major, minor results
+    top_samples = get_top_samples(cfg.DATASET.NAME)
 
-    print(res)
+    ### TODO: ALL CLASSES (minor, major, all)
+    # Getting macro minor results
+    minor_res = get_macro_res(test_metrics["metrics"],
+                              top_samples, eval_type="minor")
 
-    ### TODO: Need to check and fix
+    # Save evaluation results
+    results_path = get_path("results")
+    csv_metrics = results_path + cfg.DATASET.NAME + "_minor_eval_metrics.csv"
+    minor_res.to_csv(csv_metrics)
+
+
+    # Getting macro minor results
+    minor_res = get_macro_res(test_metrics["metrics"],
+                              top_samples, eval_type="minor")
+
+    # Save evaluation results
+    results_path = get_path("results")
+    csv_metrics = results_path + cfg.DATASET.NAME + "_minor_eval_metrics.csv"
+    minor_res.to_csv(csv_metrics)
+
+    # Getting macro major results
+    major_res = get_macro_res(test_metrics["metrics"],
+                              top_samples, eval_type="major")
+
+    # Save evaluation results
+    results_path = get_path("results")
+    csv_metrics = results_path + cfg.DATASET.NAME + "_major_eval_metrics.csv"
+    major_res.to_csv(csv_metrics)
+
+    # _logger.info('Adding evaluation results')
+
 
     """
+    ### TODO: Need to check and fix
+
     plot_cfg = {
         "font.family": "sans-serif",
         "font.weight": "normal",
@@ -292,18 +364,18 @@ def get_results(cfg, logger):
 
 
 #  Py script func
-def evaluation(args, _logger):
-
-    # Cleaning memory
-    gc.collect()
-    cuda.empty_cache()
-
-    # Dataset configuration
-    cfg.DATASET.NAME = args.dataset_name
-    cfg.DATASET.NUM_CLASSES = get_num_classes(cfg.DATASET.NAME)
-
-    # Getting results
-    get_results(cfg, _logger)
+# def evaluation(args, _logger):
+#
+#     # Cleaning memory
+#     gc.collect()
+#     cuda.empty_cache()
+#
+#     # Dataset configuration
+#     cfg.DATASET.NAME = args.dataset_name
+#     cfg.DATASET.NUM_CLASSES = get_num_classes(cfg.DATASET.NAME)
+#
+#     # Getting results
+#     get_results(cfg, _logger)
 
 
 
