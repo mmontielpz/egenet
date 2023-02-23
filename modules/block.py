@@ -95,7 +95,7 @@ class LWTBlock(nn.Module):
         exp_fts = in_fts * exp_ratio
 
         # Create list of block operations
-        self.ops = nn.ModuleList()
+        self.ops = list()
 
         # Validate feature map can apply efficient convolution
         if fmap_size > 7:
@@ -115,12 +115,12 @@ class LWTBlock(nn.Module):
                 nn.Conv2d(in_fts, exp_fts, kernel_size=3,
                           stride=stride, padding=1, bias=False),
                 # Pointwise
-                # nn.Conv2d(exp_fts, out_fts, kernel_size=1),
-                # nn.Conv2d(exp_fts, out_fts, 1, 1, 0, bias=False),
                 nn.Conv2d(exp_fts, out_fts, kernel_size=1),
                 nn.BatchNorm2d(out_fts),
                 nn.LeakyReLU()
                     ]
+
+        self.ops = nn.ModuleList(self.ops)
 
     def forward(self, x):
 

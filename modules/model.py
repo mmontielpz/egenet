@@ -51,9 +51,10 @@ class NCA(nn.Module):
         self.clf = self.create_classifier()
 
         self.model = self.fe + self.clf
+        self.model = nn.ModuleList(self.model)
 
     def create_feature_extractor(self):
-        fe = nn.ModuleList()
+        fe = list()
 
         # First feature map == to original img size
         feature_map = self.cfg.DATASET.IMAGE_SIZE
@@ -85,7 +86,7 @@ class NCA(nn.Module):
         return fe
 
     def create_classifier(self):
-        clf = nn.ModuleList()
+        clf = list()
 
         # Flatten features
         self.in_ch = self.in_ch * self.clf_last_fmap ** 2
