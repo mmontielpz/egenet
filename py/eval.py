@@ -28,8 +28,8 @@ from modules.utils import (
 )
 
 from modules.mltools import (
-    predict, inv_norm, load_dataset,
-    load_ckp, topk_samples, compute_observation,
+    predict, inv_norm, load_dataset, load_dataloaders,
+    load_ckp, topk_samples, compute_observation, compute_topn_accuracy,
     compute_class_observations, compute_class_roc,
     compute_auc, compute_tpr, compute_fpr
 )
@@ -41,6 +41,53 @@ from modules.vis import (
 
 # Ignore noqa pep8
 assert pathmagic
+
+
+def top_accs(dataset_name):
+
+    col_names = ["Top-N", "Accuracy"]
+    df_accs = pd.DataFrame(columns=col_names)
+
+    # Load dataset
+    datasets = load_dataset(cfg)
+
+    # Load dataloaders
+    dataloaders = load_dataloaders(datasets, cfg)
+    dataloader = dataloaders["test"]
+
+    # Load model
+    model = build_model(cfg)
+
+    # Load model weights
+    train_path = get_path("train")
+    model_name = cfg.DATASET.NAME.lower() + "_" + cfg.MODEL.NAME + ".pth"
+    ckp_model = train_path + model_name
+
+    ckp_cfg = {}
+    ckp_cfg["cfg"] = cfg
+    ckp_cfg["model_ckp"] = ckp_model
+    ckp_cfg["model"] = model
+
+    # Load weights
+    model = load_ckp(ckp_cfg, mode=False)
+
+    # Send model to device
+    model = model.to("cuda")
+
+    # Top-N accuracies
+    acc_1 = compute_topn_accuracy(model, dataloader, k=1)
+    acc_5 = compute_topn_accuracy(model, dataloader, k=5)
+
+    # Append data
+    df_accs = df_accs.append(pd.DataFrame(
+        [["Top-1", acc_1]],
+        columns=col_names), ignore_index=True)
+
+    df_accs = df_accs.append(pd.DataFrame(
+        [["Top-5", acc_5]],
+        columns=col_names), ignore_index=True)
+
+    return df_accs
 
 
 def get_inferences(eval_type, samples, dataset_name):
@@ -238,6 +285,14 @@ def get_results(cfg, logger):
     svg_file = res_path + cfg.DATASET.NAME + "_cm.png"
     plot_cm(test_cm, svg_file, cfg.DATASET.NUM_CLASSES, debug=False)
     logger.info('Confusion Matrix saved')
+
+    # Getting Top-1/5 accuracy
+    res_accs = top_accs(cfg.DATASET.NAME)
+
+    # Save general results
+    results_path = get_path("results")
+    csv_metrics = results_path + cfg.DATASET.NAME + "_top_accs_metrics.csv"
+    res_accs.to_csv(csv_metrics)
 
     # General Results
     gen_res = {}

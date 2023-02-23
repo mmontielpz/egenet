@@ -320,6 +320,55 @@ def build_optimizer(cfg, model):
     return optimizer
 
 
+def model_prediction(model_output, topk=1):
+
+    # Create Softmax
+    sm = nn.Softmax(dim=0)
+
+    # Get top prediction of output model
+    probs = sm(model_output)
+    y_prob, y_pred = probs.topk(topk, dim=1)
+
+    return y_prob, y_pred
+
+
+def compute_topn_accuracy(model, dataloader, k=5):
+    # Check orig function
+    # https://discuss.pytorch.org/t/top-k-error-calculation/48815/2
+
+    loop = tqdm(dataloader, leave=True)
+
+    correct = 0
+    total = 0
+
+    with torch.no_grad():
+
+        for batch_idx, (images, labels) in enumerate(loop):
+
+            # Send images to device
+            images, labels = images.to("cuda"), labels.to("cuda")
+
+            # Forward pass
+            outputs = model(images)
+
+            # Model prediction
+            _, predicted = model_prediction(outputs, k)
+            predicted = predicted.t()
+
+            # Reshape targets
+            labels = labels.view(1, -1).expand_as(predicted)
+
+            # Flatten predicted tensor and compare with true labels
+            correct += (predicted == labels).sum().item()
+            total += images.size(0)
+
+    # Compute top-N accuracy
+    accuracy = 100 * correct / total
+    accuracy = round(accuracy, 2)
+
+    return accuracy
+
+
 def compute_class_predictions(class_names, output, y_target):
 
     # We need two lists to keep track of class-wise accuracy.
