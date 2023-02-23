@@ -6,6 +6,7 @@ import pathmagic
 
 import os
 import gc
+import torch
 import logging
 import argparse
 
@@ -16,24 +17,91 @@ import torch.cuda as cuda
 
 from config import cfg
 
+from modules.model import build_model
+
+from torchvision.transforms import ToPILImage
+import torchvision.transforms as transforms
+
 from modules.utils import (
     pkl, _init_logger, get_path, get_num_classes,
     count_samples, get_major_minor_classes
 )
 
 from modules.mltools import (
-    topk_samples, compute_observation,
+    predict, inv_norm, load_dataset,
+    load_ckp, topk_samples, compute_observation,
     compute_class_observations, compute_class_roc,
     compute_auc, compute_tpr, compute_fpr
 )
 
 from modules.vis import (
     plot_config, plot_curves, plot_cm, plot_multiclass_auc_roc,
-    plot_class_auc_roc,
+    plot_class_auc_roc, plot_classification
 )
 
 # Ignore noqa pep8
 assert pathmagic
+
+
+def get_inferences(classes_ids, dataset_name):
+
+    # Load dataset
+    datasets = load_dataset(cfg)
+    dataset = datasets["test"]
+
+    # Load model
+    model = build_model(cfg)
+
+    # Load model weights
+    train_path = get_path("train")
+    model_name = cfg.DATASET.NAME.lower() + "_" + cfg.MODEL.NAME + ".pth"
+    ckp_model = train_path + model_name
+
+    ckp_cfg = {}
+    ckp_cfg["cfg"] = cfg
+    ckp_cfg["model_ckp"] = ckp_model
+    ckp_cfg["model"] = model
+
+    # Load weights
+    model = load_ckp(ckp_cfg, mode=False)
+
+    # Create svg filename
+    res_path = get_path('results')
+    png_name = res_path + cfg.DATASET.NAME
+
+    # Resize transformation
+    resize_transform = transforms.Compose([
+        transforms.Resize((56, 56)),
+        transforms.ToTensor()
+    ])
+
+    for class_id in classes_ids:
+
+        # Get class name
+        class_name = model.class_id_to_name[class_id]
+
+        # Get sample from dataset
+        img, label = dataset.get_item_by_class(class_name)
+
+        # Make prediction
+        top_probs, top_labels, top_classes = predict(img, model)
+        prediction = (top_probs, top_labels, top_classes)
+
+        # Create sample to plot
+        img = inv_norm(img)
+
+        # Convert torch to PIL
+        img = ToPILImage()(img)
+
+        # Resize img
+        img = resize_transform(img)
+
+        img = torch.permute(img, (1, 2, 0))
+        label = model.class_id_to_name[label.item()]
+        sample = (img, label)
+
+        # Plot classification
+        plot_classification(sample, prediction, png_name)
 
 
 def get_top_samples(dataset_name, num_samples=5):
@@ -192,7 +260,6 @@ def get_results(cfg, logger):
     # Get major, minor results
     top_samples = get_top_samples(cfg.DATASET.NAME)
 
-    ### TODO: ALL CLASSES (minor, major, all)
     # Getting all general results
     minor_res = get_macro_res(test_metrics["metrics"],
                               top_samples, eval_type="all")
@@ -219,12 +286,7 @@ def get_results(cfg, logger):
     results_path = get_path("results")
     csv_metrics = results_path + cfg.DATASET.NAME + "_major_eval_metrics.csv"
     major_res.to_csv(csv_metrics)
-
     # _logger.info('Adding evaluation results')
-
-
-    """
-    ### TODO: Need to check and fix
 
     plot_cfg = {
         "font.family": "sans-serif",
@@ -235,13 +297,21 @@ def get_results(cfg, logger):
         "xtick.labelsize": 16,
         "ytick.labelsize": 16,
         "legend.fontsize": 16,
-        "legend.title_fontsize": 16,
+        "legend.title_fontsize": 18,
         "text.usetex": True,
-        "figure.figsize": [8, 8],
+        # "figure.figsize": [8, 8],
+        "figure.figsize": [16, 16],
         "figure.dpi": 300,
     }
 
     plot_config(plot_cfg)
+
+    # Inference Classification
+    get_inferences(top_samples["minor"], cfg.DATASET.NAME)
+
+
+    """
+    ### TODO: Need to check and fix
 
     # Get top 5 majority and minority class samples
     minor_samples, major_samples = topk_samples(cfg)

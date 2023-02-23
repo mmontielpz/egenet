@@ -249,7 +249,6 @@ def plot_curves(data, curve_type, fig_name, debug=True):
 def plot_classification(sample, prediction, fig_name):
 
     # Sets up our plot
-    # plt.figure(figsize=(15, 10))
     plt.figure()
     ax = plt.subplot(2, 1, 1)
 
@@ -261,20 +260,32 @@ def plot_classification(sample, prediction, fig_name):
 
     # Plot img
     plt.title(title_, size=24)
+
+    # Hide grid lines
+    ax.grid(False)
+    ax.set_xticks([])
+    ax.set_yticks([])
     ax.imshow(img)
 
     # Get prediction info
     top_probs, top_labels, top_classes = prediction
     top_probs = top_probs[0].cpu().numpy()
 
-    print(top_probs)
+    # Convert the probabilities to percentages
+    top_probs = [round(p * 100, 2) for p in top_probs]
 
     # Plot bar chart
     plt.subplot(2, 1, 2)
-    sns.barplot(x=top_probs, y=top_classes, color=sns.color_palette()[0])
+    ax = sns.barplot(x=top_probs, y=top_classes, color=sns.color_palette()[0])
 
-    # Get figure
-    # fig = ax.get_figure()
+    # List of tick labels
+    y_tick_labels = [class_name + "\n(" + str(p) + "\%)" for p, class_name in zip(top_probs, top_classes)]
+
+    # Set the y-axis ticks to display percentages
+    ax.set_yticklabels(y_tick_labels)
+
+    # Set the y-axis label to indicate the probabilities are percentages
+    ax.set_xlabel('Class Probability (\%)')
 
     title_ = title_.replace(" ", "")
     title_ = title_.replace("/", "")
@@ -282,7 +293,8 @@ def plot_classification(sample, prediction, fig_name):
     # Save img
     if fig_name:
         fig_name = str(fig_name)
-        plt.savefig(fig_name + "_" + title_ + "_classification.png", format='png', dpi=300)
+        plt.savefig(fig_name + "_" + title_ + "_classification.png",
+                    format='png', dpi=300)
 
     plt.show()
     plt.close()
