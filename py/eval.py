@@ -43,7 +43,7 @@ from modules.vis import (
 assert pathmagic
 
 
-def get_inferences(classes_ids, dataset_name):
+def get_inferences(eval_type, samples, dataset_name):
 
     # Load dataset
     datasets = load_dataset(cfg)
@@ -75,6 +75,9 @@ def get_inferences(classes_ids, dataset_name):
         transforms.ToTensor()
     ])
 
+    # Getting classes ids
+    classes_ids = samples[eval_type]
+
     for class_id in classes_ids:
 
         # Get class name
@@ -101,7 +104,7 @@ def get_inferences(classes_ids, dataset_name):
         sample = (img, label)
 
         # Plot classification
-        plot_classification(sample, prediction, png_name)
+        plot_classification(sample, prediction, png_name + "_" + eval_type)
 
 
 def get_top_samples(dataset_name, num_samples=5):
@@ -132,16 +135,13 @@ def get_macro_res(test, samples, eval_type="minor"):
     df_metrics = pd.DataFrame(columns=col_names)
 
     if eval_type.lower() != "all":
-
         # Getting samples type
         samples = samples[eval_type]
         class_ids = list(samples.keys())
 
     else:
-
         # Getting the number of classes
-        num_classes = get_num_classes(cfg.DATASET.NAME)
-        class_ids = list(class_id for class_id in range(num_classes))
+        class_ids = samples[eval_type]
 
     precs = []
     recs = []
@@ -251,22 +251,44 @@ def get_results(cfg, logger):
     gen_res["test_rec"] = test_metrics["rec"]
 
     gen_res = {}
-    gen_res = {}
 
-    gen_res["train"] = train_metrics["train_f1scores"]
-    gen_res["valid"] = train_metrics["valid_f1scores"]
+    gen_res["valid"] = train_metrics["valid_macro_f1score"]
     gen_res["test"] = test_metrics["f1score"]
+
+    # Save general results
+    col_names = ['set', 'f1-score']
+    df_res = pd.DataFrame(columns=col_names)
+
+    # Append data
+    df_res = df_res.append(pd.DataFrame(
+        [["valid", gen_res["valid"]]],
+        columns=col_names), ignore_index=True)
+
+    # Append data
+    df_res = df_res.append(pd.DataFrame(
+        [["test", gen_res["test"]]],
+        columns=col_names), ignore_index=True)
+
+    # Save general results
+    results_path = get_path("results")
+    csv_metrics = results_path + cfg.DATASET.NAME + "_gen_res_metrics.csv"
+    df_res.to_csv(csv_metrics)
 
     # Get major, minor results
     top_samples = get_top_samples(cfg.DATASET.NAME)
 
-    # Getting all general results
+    # Adding all class samples
+    num_classes = get_num_classes(cfg.DATASET.NAME)
+    class_ids = list(class_id for class_id in range(num_classes))
+    top_samples["all"] = class_ids
+
+    # Getting all general results for test set
     minor_res = get_macro_res(test_metrics["metrics"],
                               top_samples, eval_type="all")
 
     # Save evaluation results
     results_path = get_path("results")
-    csv_metrics = results_path + cfg.DATASET.NAME + "_all_eval_metrics.csv"
+    csv_metrics = results_path + cfg.DATASET.NAME + "_all_test_metrics.csv"
     minor_res.to_csv(csv_metrics)
 
     # Getting macro minor results
@@ -275,7 +297,7 @@ def get_results(cfg, logger):
 
     # Save evaluation results
     results_path = get_path("results")
-    csv_metrics = results_path + cfg.DATASET.NAME + "_minor_eval_metrics.csv"
+    csv_metrics = results_path + cfg.DATASET.NAME + "_minor_test_metrics.csv"
     minor_res.to_csv(csv_metrics)
 
     # Getting macro major results
@@ -284,7 +306,7 @@ def get_results(cfg, logger):
 
     # Save evaluation results
     results_path = get_path("results")
-    csv_metrics = results_path + cfg.DATASET.NAME + "_major_eval_metrics.csv"
+    csv_metrics = results_path + cfg.DATASET.NAME + "_major_test_metrics.csv"
     major_res.to_csv(csv_metrics)
     # _logger.info('Adding evaluation results')
 
@@ -307,8 +329,8 @@ def get_results(cfg, logger):
     plot_config(plot_cfg)
 
     # Inference Classification
-    get_inferences(top_samples["minor"], cfg.DATASET.NAME)
-
+    get_inferences("minor", top_samples, cfg.DATASET.NAME)
+    get_inferences("major", top_samples, cfg.DATASET.NAME)
 
     """
     ### TODO: Need to check and fix
