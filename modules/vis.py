@@ -2,6 +2,7 @@ import pathmagic
 
 from config import map_class
 
+import torch
 import math
 import numpy as np
 
@@ -11,7 +12,7 @@ import seaborn as sns
 import matplotlib.pyplot as plt
 
 from modules.mltools import compute_class_roc
-from modules.utils import check_img, add_newline
+from modules.utils import check_img, add_newline, inv_norm
 
 assert pathmagic
 
@@ -72,41 +73,36 @@ def show_noise(orig_img, noise_img, label=None, ax=None):
     plt.show()
 
 
-def show_batch(n_samples, samples, ax=None):
+# TODO: Need to validate number of samples (work with less than 12)
+def show_batch(samples, fig_name=None, ax=None):
 
-    # Get nrows and ncols
-    n_elements = int(math.sqrt(n_samples))
+    # fig, ax = plt.subplots(nrows=4, ncols=3, figsize=(10, 10))
+    fig, ax = plt.subplots(nrows=4, ncols=3)
 
-    # Check if n_elements are odd or even
-    if not (n_elements % 2) == 0:
-        raise ValueError("{n_samples} is not odd number")
+    idx = 0
+    for j in range(4):
+        for k in range(3):
 
-    if not samples:
-        raise ValueError("{samples} is empty")
+            # Get img and label of sample
+            x, _ = samples[idx]
 
-    if not ax:
-        fig, axes = plt.subplots(nrows=n_elements, ncols=n_elements)
+            ax[j][k].imshow(x)
+            ax[j][k].axis('off')
 
-    for ax, sample in zip(axes.flat, samples):
+            idx += 1
 
-        # Get img and label of sample
-        x, y = sample
+    # Reduce the space between subplots
+    plt.subplots_adjust(wspace=0.025, hspace=0.1)
 
-        # Configure axes
-        ax.grid(False)
-        ax.set_xticks([])
-        ax.set_yticks([])
+    # Save img
+    if fig_name:
+        fig_name = str(fig_name)
+        plt.savefig(fig_name + "_batch.png", format='png', dpi=300)
+    else:
+        # Show Batch
+        plt.show()
 
-        # Check label len
-        y = add_newline(y)
-
-        ax.set_xlabel(y)
-
-        # Add img show
-        ax.imshow(x)
-
-    # Show Batch
-    plt.show()
+    plt.close()
 
 
 def plot_class_dist(dataset_name, class_samples, bar_w=0.75, fig_name=None):
@@ -295,8 +291,9 @@ def plot_classification(sample, prediction, fig_name):
         fig_name = str(fig_name)
         plt.savefig(fig_name + "_" + title_ + "_classification.png",
                     format='png', dpi=300)
+    else:
+        plt.show()
 
-    plt.show()
     plt.close()
 
 

@@ -22,8 +22,8 @@ from modules.dataset import TSDataset
 from modules.metrics import Metrics
 
 from modules.utils import (
-    get_path, one_hot_batch,
-    get_major_minor_classes, count_samples
+    get_path, one_hot_batch, get_major_minor_classes,
+    count_samples, get_num_classes
 )
 
 from modules.aug import (
@@ -65,22 +65,42 @@ def get_sample(data, idx, show=True):
     return x, y
 
 
+# TODO: Filter by class name (is more faster and easier)
 def get_random_samples(dataset_name, data, n_samples):
 
+    # Validate n samples >= dataset num classes
+    dataset_num_classes = get_num_classes(dataset_name)
+
+    if n_samples > dataset_num_classes:
+        raise ValueError(f'num of unique samples {n_samples} > dataset num classes {dataset_num_classes}')
+
+    # Create the original possible idxs for a dataset
+    dataset_idxs = list(range(len(data)))
+
     # Get random list of idxs
-    random_idxs = random.sample(range(0, len(data)), n_samples)
+    random_idxs = random.sample(range(0, len(data)-1), n_samples)
+
+    # Remove random list of idxs from original list
+    dataset_idxs = [idx for idx in dataset_idxs if idx not in random_idxs]
 
     rand_samples = []
     plotted_classes = []
+
     for idx in random_idxs:
 
         # Get sample
         x, y = get_sample(data, idx)
 
-        # Check if y label is similar to
+        # Check if y label is similar to the other ones
         while y in plotted_classes:
-            rand_idx = random.randint(0, len(data))
 
+            # Get random idx
+            rand_idx = random.choice(dataset_idxs)
+
+            # Remove the idx
+            dataset_idxs.remove(rand_idx)
+
+            # Getting a sample
             x, y = get_sample(data, rand_idx)
 
         # Getting y item

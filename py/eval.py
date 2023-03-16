@@ -31,12 +31,12 @@ from modules.mltools import (
     predict, inv_norm, load_dataset, load_dataloaders,
     load_ckp, topk_samples, compute_observation, compute_topn_accuracy,
     compute_class_observations, compute_class_roc,
-    compute_auc, compute_tpr, compute_fpr
+    compute_auc, compute_tpr, compute_fpr, get_random_samples
 )
 
 from modules.vis import (
     plot_config, plot_curves, plot_cm, plot_multiclass_auc_roc,
-    plot_class_auc_roc, plot_classification
+    plot_class_auc_roc, plot_classification, show_batch
 )
 
 # Ignore noqa pep8
@@ -386,6 +386,37 @@ def get_results(cfg, logger):
     # Inference Classification
     get_inferences("minor", top_samples, cfg.DATASET.NAME)
     get_inferences("major", top_samples, cfg.DATASET.NAME)
+
+    plot_cfg = {
+        "font.family": "sans-serif",
+        "font.weight": "normal",
+        "axes.labelweight": "normal",
+        "lines.markersize": 2,
+        "axes.labelsize": 16,
+        "xtick.labelsize": 16,
+        "ytick.labelsize": 16,
+        "legend.fontsize": 16,
+        "legend.title_fontsize": 18,
+        "text.usetex": True,
+        # "figure.figsize": [8, 8],
+        "figure.figsize": [24, 24],
+        "figure.dpi": 96,
+    }
+
+    plot_config(plot_cfg)
+
+    # Load dataset
+    datasets = load_dataset(cfg)
+    dataset = datasets["test"]
+
+    # Getting a batch of samples
+    n_samples = 12
+    rand_samples = get_random_samples(cfg.DATASET.NAME, dataset, n_samples)
+
+    # Display Batch
+    results_path = get_path("results")
+    batch_name = results_path + cfg.DATASET.NAME
+    show_batch(rand_samples, batch_name)
 
     """
     ### TODO: Need to check and fix
