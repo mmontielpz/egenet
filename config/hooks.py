@@ -257,8 +257,8 @@ def flops_linear(module, input, output):
     input = input[0]
     input = torch.tensor(input.shape)
     output_last_dim = output.shape[-1]
+    print(output_last_dim.shape)
     bias_flops = output_last_dim if module.bias is not None else 0
-    # return np.prod(input.shape) * output_last_dim + bias_flops
     return torch.prod(input) * output_last_dim + bias_flops
 
 
@@ -283,36 +283,40 @@ def flops_pool(module, input, output):
 
 def flops_conv(module, input, output):
 
-    # Calculate flops
+    # Getting the input tensor
     input = input[0]
 
-    batch_size = input.shape[0]
-    output_dims = torch.tensor(output.shape[2:])
+    # Getting the shape of the input tensor (D_w x D_h)
+    input_dims = torch.tensor(input.shape[2:])
 
+    # Getting the kernel size (K_w x K_h)
     kernel_dims = torch.tensor(module.kernel_size)
+
+    # Getting the input and output channels (C_in x C_out)
     in_channels = module.in_channels
     out_channels = module.out_channels
-    groups = module.groups
 
-    filters_per_channel = out_channels // groups
-    # conv_per_position_flops = np.prod(kernel_dims) * \
-    conv_per_position_flops = torch.prod(kernel_dims) * \
-        in_channels * filters_per_channel
+    # TODO: check for the groups divisions
+    # groups = module.groups
+    # filters_per_channel = out_channels // groups
+    # conv_per_position_flops = torch.prod(kernel_dims) * \
+    #     in_channels * filters_per_channel
 
-    # active_elements_count = batch_size * np.prod(output_dims)
-    active_elements_count = batch_size * torch.prod(output_dims)
+    # TODO: check active elements ???
+    # active_elements_count = batch_size * torch.prod(output_dims)
+    # overall_conv_flops = conv_per_position_flops * active_elements_count
 
-    overall_conv_flops = conv_per_position_flops * active_elements_count
+    # TODO: Check bias FLOPs
+    # bias_flops = 0
+    # if module.bias is not None:
+    #     bias_flops = out_channels * active_elements_count
+    # overall_flops = overall_conv_flops + bias_flops
 
-    bias_flops = 0
+    # Compute general formula for FLOPs
+    conv_flops = torch.prod(kernel_dims) * torch.prod(input_dims) \
+        * in_channels * out_channels
 
-    if module.bias is not None:
-
-        bias_flops = out_channels * active_elements_count
-
-    overall_flops = overall_conv_flops + bias_flops
-
-    return overall_flops
+    return conv_flops
 
 
 def flops_counter(op, module, input, output):
