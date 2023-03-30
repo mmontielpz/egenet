@@ -18,7 +18,7 @@ from config import cfg, hooks
 
 from modules.model import build_model
 from modules.mltools import load_ckp
-from modules.performance import ModelPerformance
+from modules.performance import Performance
 
 from modules.utils import (
     pkl, _init_logger, get_path, set_model_cfg, get_num_classes
@@ -36,7 +36,7 @@ def read_model(cfg, logger):
     train_path = get_path("train")
 
     # Check if custom model or state-of-the-art model
-    if cfg.MODEL.NAME == "nca":
+    if cfg.MODEL.NAME == "egenet":
 
         # Get model name
         model_name = cfg.DATASET.NAME.lower() + "_" + cfg.MODEL.NAME
@@ -54,7 +54,7 @@ def read_model(cfg, logger):
     logger.info('Model built')
 
     # Check if custom model or state-of-the-art model
-    if cfg.MODEL.NAME == "nca":
+    if cfg.MODEL.NAME == "egenet":
 
         # Loading model weights
         ckp_model = train_path + model_name + ".pth"
@@ -87,14 +87,12 @@ def benchmark(berk_cfg):
     model = read_model(cfg, logger)
 
     # Create stats object to obtain model performance
-    perf = ModelPerformance(hooks)
+    perf = Performance(hooks)
 
     # Benchmarking model (Batch size 32)
-    infer_time, flops, mac, memf = perf.model_benchmark(
-        model, input_shape=(batch_size, 3, img_size, img_size))
-
-    # Get total model parameters
-    model_params = perf.get_tot_params()
+    infer_time, flops, mac, memf, params = \
+        perf.model_benchmark(model,
+                             input_shape=(batch_size, 3, img_size, img_size))
 
     # Clean all memory
     gc.collect()
@@ -105,7 +103,7 @@ def benchmark(berk_cfg):
     berk["batch_size"] = batch_size
     berk["img_size"] = img_size
     berk["model_name"] = cfg.MODEL.NAME
-    berk["params"] = model_params
+    berk["params"] = params
     berk["infer_time"] = infer_time
     berk["flops"] = flops
     berk["mac"] = mac
@@ -132,13 +130,6 @@ def add_results(data, df):
     return df
 
 
-def save_results(cfg, logger, berk):
-    pass
-
-    # col_names = ['model', 'params (M)', 'flops (M)', 'mac (M)', 'memory footprint (mb)', 'inference time (ms)']
-    # df_perf = pd.DataFrame(columns=col_names)
-
-
 def main(args):
 
     # Cleaning screen
@@ -162,14 +153,14 @@ def main(args):
     berk_cfg = {
         "cfg": cfg,
         "logger": _logger,
-        "batch_size": 32,
-        "img_size": 256,
+        "batch_size": 1,
+        "img_size": args.img_size,
         "hooks": hooks
     }
 
-    # Make benchmarking batch size (32)
+    # Make benchmarking batch size (1)
     berk = benchmark(berk_cfg)
-    _logger.info('Benchmark with batch size of 32')
+    _logger.info('Benchmark with batch size of 1')
 
     # Create data frame
     col_names = ['batch size', 'img size', 'model', 'params (M)', 'flops (M)',
@@ -182,20 +173,11 @@ def main(args):
     res_perf = add_results(berk, df_perf)
     _logger.info('Adding benchmark results')
 
-    # Make benchmarking batch size (1)
-    berk_cfg["batch_size"] = 1
-    berk = benchmark(berk_cfg)
-    _logger.info('Benchmark with batch size of 1')
-
-    # Add benchmark results
-    res_perf = add_results(berk, res_perf)
-    _logger.info('Adding benchmark results')
-
     # Save benchmark results
     results_path = get_path("results")
     csv_metrics = results_path + cfg.MODEL.NAME + "_perf_metrics.csv"
     res_perf.to_csv(csv_metrics)
-    _logger.info('Adding benchmark results')
+    _logger.info('Saved benchmark results')
 
 
 if __name__ == "__main__":
@@ -204,8 +186,11 @@ if __name__ == "__main__":
     parser.add_argument('--dataset_name', type=str, default='lisaC',
                         help='Specify dataset name')
 
-    parser.add_argument('--model_name', type=str, default='nca',
+    parser.add_argument('--model_name', type=str, default='egenet',
                         help='Specify model name')
+
+    parser.add_argument('--img_size', type=int, default=224,
+                        help='Set the image size (example 224')
 
     args = parser.parse_args()
 

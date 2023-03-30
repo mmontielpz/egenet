@@ -101,27 +101,6 @@ def get_param_count(module: nn.Module, name: str, param: torch.Tensor):
     return param.nelement(), name
 
 
-def param_counter(module: nn.Module):
-
-    # Get conv params
-    num_train_params = 0
-    num_ntrain_params = 0
-    for name, param in module.named_parameters():
-
-        # Count trainable params
-        if param.requires_grad:
-            train_params = get_param_count(module, name, param)
-            train_params, name = train_params
-            num_train_params += train_params
-        # Count non-trainable params
-        else:
-            ntrain_params = get_param_count(module, name, param)
-            ntrain_params, name = ntrain_params
-            num_ntrain_params += ntrain_params
-
-    return num_train_params, num_ntrain_params
-
-
 def mac_linear(module, input, output):
 
     # Get in/out channels
@@ -248,40 +227,72 @@ def mac_counter(op, module, input, output):
     return mac
 
 
-def flops_act(output):
-    active_elements_count = output.numel()
-    return active_elements_count
+def flops_act(input):
+    input = input[0]
+    act_flops = input.numel()
+    return act_flops
 
 
 def flops_linear(module, input, output):
+    # Formula --> (N_in x N_out) + bias
     input = input[0]
     input = torch.tensor(input.shape)
-    output_last_dim = output.shape[-1]
-    print(output_last_dim.shape)
-    bias_flops = output_last_dim if module.bias is not None else 0
-    return torch.prod(input) * output_last_dim + bias_flops
+    output_dims = torch.tensor(output.shape[-2:])
+    bias_flops = output_dims.shape[-1] if module.bias is not None else 0
+    return torch.prod(input) * torch.prod(output_dims) + bias_flops
 
 
 def flops_bn(module, input, output):
+    # Formula --> 4 x C_in x D^w_out x D^h_out
+
+    # Getting input channels and output size
     input = input[0]
-    input = torch.tensor(input.shape)
+    in_channels = input.shape[1]
+    output_dims = torch.tensor(output.shape[-2:])
 
-    batch_flops = torch.prod(input)
+    # TODO: Check later
+    # out_channels = module.num_features
+    # if module.affine:
+    #     batch_flops = 2 * in_channels * torch.prod(output_dims) \
+    #         + 4 * out_channels
+    # else:
+    #     batch_flops = 4 * in_channels * torch.prod(output_dims)
+    # return batch_flops
 
-    if module.affine:
-        batch_flops *= 2
-
-    return batch_flops
+    return 4 * in_channels * torch.prod(output_dims)
 
 
 def flops_pool(module, input, output):
-    input = input[0]
-    input = torch.tensor(input.shape)
+    # Formula (avg pool) --> C_in x D^w_out x D^h_out x K_w x K_h
+    # Formula (max pool) --> C_in x D^w_out x D^h_out x K_w x K_h x 2
 
-    return torch.prod(input)
+    # Getting the shape of the input tensor (D^h_out x D^w_out)
+    output_dims = torch.tensor(output.shape[-2:])
+
+    # Getting the input channels (C_in)
+    input = input[0]
+    in_channels = input.shape[1]
+
+    # Computing flops for pool operation
+    if module.__class__.__name__.lower() == "adaptiveavgpool2d":
+        flops_pool = in_channels * torch.prod(output_dims)
+
+    elif module.__class__.__name__.lower() == "avgpool2d":
+        # Getting the kernel size (K_w x K_h)
+        kernel_dims = torch.tensor(module.kernel_size)
+
+        flops_pool = in_channels * torch.prod(output_dims) \
+            * torch.prod(kernel_dims)
+
+    # It is max pooling?
+    if module.__class__.__name__.lower() == "maxpool2d":
+        flops_pool *= 2
+
+    return flops_pool
 
 
 def flops_conv(module, input, output):
+    # Formula (C_in x C_out x K_w x K_h x D^w_in x D^h_in) / s^2 x g
 
     # Getting the input tensor
     input = input[0]
@@ -296,25 +307,17 @@ def flops_conv(module, input, output):
     in_channels = module.in_channels
     out_channels = module.out_channels
 
-    # TODO: check for the groups divisions
-    # groups = module.groups
-    # filters_per_channel = out_channels // groups
-    # conv_per_position_flops = torch.prod(kernel_dims) * \
-    #     in_channels * filters_per_channel
+    # Getting the stride
+    stride = list(module.stride)
+    stride = max(stride)
 
-    # TODO: check active elements ???
-    # active_elements_count = batch_size * torch.prod(output_dims)
-    # overall_conv_flops = conv_per_position_flops * active_elements_count
+    # Getting the number of groups
+    g = module.groups
 
-    # TODO: Check bias FLOPs
-    # bias_flops = 0
-    # if module.bias is not None:
-    #     bias_flops = out_channels * active_elements_count
-    # overall_flops = overall_conv_flops + bias_flops
-
-    # Compute general formula for FLOPs
-    conv_flops = torch.prod(kernel_dims) * torch.prod(input_dims) \
-        * in_channels * out_channels
+    # Compute the FLOPs Convolution Groups formula
+    conv_flops = in_channels * out_channels * torch.prod(kernel_dims) * \
+        torch.prod(input_dims)
+    conv_flops = conv_flops / ((stride ** 2) * g)
 
     return conv_flops
 
@@ -335,15 +338,12 @@ def flops_counter(op, module, input, output):
         flops = flops_linear(module, input, output)
 
     elif op.lower() == 'act':
-        flops = flops_act(output)
+        flops = flops_act(input)
 
     return flops
 
 
 def forward_act_hook(module, input, output):
-
-    # Get module params
-    train_params, ntrain_params = param_counter(module)
 
     # Calculate flops
     flops = flops_counter('act', module, input, output)
@@ -355,8 +355,6 @@ def forward_act_hook(module, input, output):
     mac = mac_counter('act', module, input, output)
 
     # Add to module
-    module.__train_params__ += train_params
-    module.__ntrain_params__ += ntrain_params
     module.__flops__ += flops
     module.__mac__ += mac
     module.__model_mem__ += model_mem
@@ -364,9 +362,6 @@ def forward_act_hook(module, input, output):
 
 
 def forward_linear_hook(module, input, output):
-
-    # Get module params
-    train_params, ntrain_params = param_counter(module)
 
     # Calculate flops
     flops = flops_counter('linear', module, input, output)
@@ -378,8 +373,6 @@ def forward_linear_hook(module, input, output):
     mac = mac_counter('linear', module, input, output)
 
     # Add to module
-    module.__train_params__ += train_params
-    module.__ntrain_params__ += ntrain_params
     module.__flops__ += flops
     module.__mac__ += mac
     module.__model_mem__ += model_mem
@@ -387,9 +380,6 @@ def forward_linear_hook(module, input, output):
 
 
 def forward_bn_hook(module, input, output):
-
-    # Get module params
-    train_params, ntrain_params = param_counter(module)
 
     # Calculate flops
     flops = flops_counter('bn', module, input, output)
@@ -401,8 +391,6 @@ def forward_bn_hook(module, input, output):
     mac = mac_counter('bn', module, input, output)
 
     # Add to module
-    module.__train_params__ += train_params
-    module.__ntrain_params__ += ntrain_params
     module.__flops__ += flops
     module.__mac__ += mac
     module.__model_mem__ += model_mem
@@ -410,9 +398,6 @@ def forward_bn_hook(module, input, output):
 
 
 def forward_pool_hook(module, input, output):
-
-    # Get module params
-    train_params, ntrain_params = param_counter(module)
 
     # Calculate flops
     flops = flops_counter('pool', module, input, output)
@@ -424,8 +409,6 @@ def forward_pool_hook(module, input, output):
     mac = mac_counter('pool', module, input, output)
 
     # Add to module
-    module.__train_params__ += train_params
-    module.__ntrain_params__ += ntrain_params
     module.__flops__ += flops
     module.__mac__ += mac
     module.__model_mem__ += model_mem
@@ -433,9 +416,6 @@ def forward_pool_hook(module, input, output):
 
 
 def forward_conv_hook(module, input, output):
-
-    # Get module params
-    train_params, ntrain_params = param_counter(module)
 
     # Calculate flops
     flops = flops_counter('conv', module, input, output)
@@ -447,8 +427,6 @@ def forward_conv_hook(module, input, output):
     model_mem, tot_mem = mem_size_estimator(module, input, output)
 
     # Add to module
-    module.__train_params__ += train_params
-    module.__ntrain_params__ += ntrain_params
     module.__flops__ += flops
     module.__mac__ += mac
     module.__model_mem__ += model_mem
@@ -467,6 +445,7 @@ HOOKS = {
     nn.GELU: forward_act_hook,
     nn.Hardswish: forward_act_hook,
     nn.Hardsigmoid: forward_act_hook,
+    nn.LeakyReLU: forward_act_hook,
     REU: forward_act_hook,
     # Poolings
     nn.AvgPool2d: forward_pool_hook,

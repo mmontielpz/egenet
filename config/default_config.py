@@ -101,7 +101,7 @@ _C.DATASET.VALID_SIZE = 0.3
 _C.MODEL = CN()
 
 # Initial model configuration
-_C.MODEL.NAME = "nca"
+_C.MODEL.NAME = "egenet"
 _C.MODEL.DEVICE = "cuda"
 _C.MODEL.INIT_EXP_RATIO = 4
 _C.MODEL.EXP_RATIO = 2

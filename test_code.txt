@@ -1,0 +1,15 @@
+import pathmagic
+
+from modules.model import build_model
+from modules.utils import valid_all_ops
+
+from config import cfg
+
+cfg.MODEL.NAME = "squeezenet"
+
+model = build_model(cfg)
+
+# Getting unique ops
+ops = valid_all_ops(model)
+
+print(ops)

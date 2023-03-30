@@ -11,8 +11,8 @@ assert pathmagic
 
 def build_model(cfg):
 
-    if cfg.MODEL.NAME.lower() == 'nca':
-        model = NCA(cfg)
+    if cfg.MODEL.NAME.lower() == 'egenet':
+        model = EGENet(cfg)
 
     elif cfg.MODEL.NAME.lower() == 'mobilenetv3':
         model = models.mobilenet_v3_small(weights='DEFAULT')
@@ -30,13 +30,42 @@ def build_model(cfg):
                       out_features=cfg.DATASET.NUM_CLASSES),
         )
 
+    elif cfg.MODEL.NAME.lower() == 'shufflenetv2':
+        model = models.shufflenet_v2_x1_0()
+
+        # Freeze parameters
+        for name, param in model.named_parameters():
+            if("bn" not in name):
+                param.requires_grad = False
+
+        model.fc = nn.Sequential(
+            nn.Linear(model.fc.in_features, model.fc.in_features),
+            nn.ReLU(),
+            nn.Dropout(),
+            nn.Linear(model.fc.in_features,
+                      cfg.DATASET.NUM_CLASSES),
+        )
+
+    elif cfg.MODEL.NAME.lower() == 'squeezenet':
+        model = models.squeezenet1_0()
+
+        # Freeze parameters
+        for name, param in model.named_parameters():
+            if("bn" not in name):
+                param.requires_grad = False
+
+        model.classifier._modules["1"] = nn.Conv2d(512,
+                                                   cfg.DATASET.NUM_CLASSES,
+                                                   kernel_size=(1, 1))
+        model.num_classes = cfg.DATASET.NUM_CLASSES
+
     else:
         raise ValueError(f"{cfg.MODEL.NAME.lower()} doesn't exists")
 
     return model
 
 
-class NCA(nn.Module):
+class EGENet(nn.Module):
     def __init__(self, cfg):
         super().__init__()
 
@@ -111,7 +140,7 @@ class NCA(nn.Module):
         return x
 
 
-### Test Model ###
+# Test Model
 
 # import torch
 # from config import cfg

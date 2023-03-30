@@ -10,6 +10,8 @@ import pickle
 import numpy as np
 import pandas as pd
 
+import torch.nn as nn
+
 from typing import Optional
 from sklearn.model_selection import train_test_split
 
@@ -285,3 +287,78 @@ def add_newline(string):
 
     else:
         return string
+
+
+def get_children(model: torch.nn.Module):
+
+    # get children from model
+    children = list(model.children())
+    flatt_children = []
+
+    if not children:
+        # if model has no children; model is last child! :O
+        return model
+    else:
+        # look for children from children... to the last child!
+        for child in children:
+            try:
+                flatt_children.extend(get_children(child))
+            except TypeError:
+                flatt_children.append(get_children(child))
+    return flatt_children
+
+
+def get_type_op(op):
+
+    if isinstance(op, nn.Conv2d):
+        type_op = 'conv2d'
+    elif isinstance(op, nn.ReLU):
+        type_op = 'relu'
+    elif isinstance(op, nn.LeakyReLU):
+        type_op = 'leaky'
+    elif isinstance(op, nn.Hardswish):
+        type_op = 'hardswish'
+    elif isinstance(op, nn.Hardsigmoid):
+        type_op = 'hardsigmoid'
+    elif isinstance(op, nn.MaxPool2d):
+        type_op = 'maxpool2d'
+    elif isinstance(op, nn.AvgPool2d):
+        type_op = 'avgpool2d'
+    elif isinstance(op, nn.AdaptiveAvgPool2d):
+        type_op = 'adaptiveavgpool2d'
+    elif isinstance(op, nn.BatchNorm2d):
+        type_op = 'batchnorm2d'
+    elif isinstance(op, nn.Linear):
+        type_op = 'linear'
+    elif isinstance(op, nn.Dropout):
+        type_op = 'dropout'
+    else:
+        raise ValueError(f"{op.__class__.__name__} doesn't found")
+
+    return type_op
+
+
+def unique_ops(ops):
+    unique = []
+
+    for op in ops:
+
+        # Get type of operation
+        type_op = get_type_op(op)
+
+        if not unique:
+            unique.append(type_op)
+
+        if type_op not in unique:
+            unique.append(type_op)
+
+    return unique
+
+
+def valid_all_ops(model):
+
+    # Get children modules of model (operations)
+    ops = get_children(model)
+
+    # Validate unique ops
+    return unique_ops(ops)

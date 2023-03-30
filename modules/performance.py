@@ -25,7 +25,7 @@ def compute_avg(list_values):
     return avg_val
 
 
-class ModelPerformance:
+class Performance:
 
     def __init__(self, hooks):
         self.hooks = hooks
@@ -34,16 +34,12 @@ class ModelPerformance:
         self.tot_mac = 0
         self.tot_model_mem = 0
         self.model_mem = 0
-        self.tot_train_params = 0
-        self.tot_ntrain_params = 0
 
     def reset_performance(self):
         self.tot_flops = 0
         self.tot_mac = 0
         self.model_mem = 0
         self.tot_model_mem = 0
-        self.tot_train_params = 0
-        self.tot_ntrain_params = 0
 
     def add_module_variables(self, module):
 
@@ -52,12 +48,6 @@ class ModelPerformance:
 
         if not hasattr(module, '__flops__'):
             module.__flops__ = 0
-
-        if not hasattr(module, '__train_params__'):
-            module.__train_params__ = 0
-
-        if not hasattr(module, '__ntrain_params__'):
-            module.__ntrain_params__ = 0
 
         if not hasattr(module, '__model_mem__'):
             module.__model_mem__ = 0
@@ -72,6 +62,9 @@ class ModelPerformance:
             self.handles += [
                 module.register_forward_hook(self.hooks[type(module)])
             ]
+        else:
+            pass
+            # print(f'[DEBUG] type module not added: {type(module)}')
 
     def remove_hooks(self):
         for handle in self.handles:
@@ -83,10 +76,6 @@ class ModelPerformance:
     def get_mac(self, module):
         self.tot_mac += module.__mac__
 
-    def get_params(self, module):
-        self.tot_train_params += module.__train_params__
-        self.tot_ntrain_params += module.__ntrain_params__
-
     def get_mem(self, module):
         self.model_mem += module.__model_mem__
         self.tot_model_mem += module.__tot_mem__
@@ -96,9 +85,6 @@ class ModelPerformance:
 
     def get_tot_mac(self):
         return float(Decimal(self.tot_mac) / Decimal(1e6))
-
-    def get_tot_params(self):
-        return float(Decimal(self.tot_train_params + self.tot_ntrain_params) / Decimal(1e6))
 
     def get_tot_mem(self):
         return self.tot_model_mem
@@ -203,6 +189,10 @@ class ModelPerformance:
         for param in model.parameters():
             param.requires_grad = False
 
+        # Get model params
+        params = sum(p.numel() for p in model.parameters())
+        params = float(Decimal(params) / Decimal(1e6))
+
         # Create dummy input
         input_data = torch.randn(input_shape)
         input_data = input_data.to("cuda")
@@ -214,13 +204,10 @@ class ModelPerformance:
         model.apply(self.register_hooks)
 
         # Run model
-        model(input_data)
+        output = model(input_data)
 
         # Remove model hooks
         self.remove_hooks()
-
-        # Get params
-        model.apply(self.get_params)
 
         # Get flops
         model.apply(self.get_flops)
@@ -238,41 +225,42 @@ class ModelPerformance:
 
         # Measure Inference Time
         print("[INFO] Measuring inference time begins...")
-        model_infer_time = self.get_model_infer_time(model, input_data)
+        infer_time = self.get_model_infer_time(model, input_data)
         print("[INFO] Measuring inference time ends...")
 
-        # Get total model params
-        model_params = self.get_tot_params()
-
         # Get total flops
-        model_flops = self.get_tot_flops()
+        flops = self.get_tot_flops()
 
         # Get total MACs
-        model_mac = self.get_tot_mac()
+        mac = self.get_tot_mac()
 
         # Get total memory footprint
-        model_memf = self.get_tot_mem()
-        model_mem = self.get_model_mem()
+        memf = self.get_tot_mem()
+        mem = self.get_model_mem()
 
         # Convert to float and rounding
-        model_infer_time = round(float(model_infer_time), 4)
-        model_flops = round(float(model_flops), 4)
-        model_mac = round(float(model_mac), 4)
-        model_memf = round(float(model_memf), 4)
+        params = round(float(params), 2)
+        infer_time = round(float(infer_time), 2)
+        flops = round(float(flops), 2)
+        mac = round(float(mac), 2)
+        mem = round(float(mem), 2)
+        memf = round(float(memf), 2)
 
         # Get model performance metrics (FLOPs, MACs, memory footprint)
-        print("[INFO] Model Input shape:", input_data.size())
-        print(f'[INFO] Model Params (M): {model_params}')
-        print(f'[INFO] Model FLOPs (M): {model_flops}')
-        print(f'[INFO] Model MAC (M): {model_mac}')
-        print(f'[INFO] Model Memory Footprint (MB): {model_memf}')
-        print(f'[INFO] Model Memory (MB): {model_mem}')
-        print(f'[INFO] Model Average inference time: {model_infer_time}')
+        print("[INFO] Model Input Shape:", input_data.size())
+        print("[INFO] Model Output Shape:", output.size())
+        print(f'[RESULTS] Model Params (M): {params}')
+        print(f'[RESULTS] Model FLOPs (M): {flops}')
+        print(f'[RESULTS] Model MAC (M): {mac}')
+        print(f'[RESULTS] Model Memory Footprint (MB): {memf}')
+        print(f'[RESULTS] Model Average Inference Time: {infer_time}')
 
-        return model_infer_time, model_flops, model_mac, model_memf
+        return infer_time, flops, mac, memf, params
 
     def get_model_performance(self, model):
-        dummy_x = torch.rand(size=(3, model.cfg.MODEL.IMAGE_SIZE, model.cfg.MODEL.IMAGE_SIZE))
+        dummy_x = torch.rand(size=(3,
+                                   model.cfg.MODEL.IMAGE_SIZE,
+                                   model.cfg.MODEL.IMAGE_SIZE))
         dummy_x = dummy_x.to(model.cfg.MODEL.DEVICE)
 
         # Create module variables
@@ -291,7 +279,8 @@ class ModelPerformance:
         model.apply(self.get_mem)
 
         # Measure Inference Time
-        model_infer_time = self.get_model_infer_time(model, dummy_x.unsqueeze(0))
+        model_infer_time = self.get_model_infer_time(model,
+                                                     dummy_x.unsqueeze(0))
 
         # Get total MACs
         model_mac = self.get_tot_mac()
