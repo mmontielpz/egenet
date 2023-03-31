@@ -4,8 +4,6 @@ import math
 import torch
 import torch.nn as nn
 
-from modules.block import REU
-
 assert pathmagic
 
 # some pytorch low-level memory management constant
@@ -13,6 +11,35 @@ assert pathmagic
 PYTORCH_MIN_ALLOCATE = 2 ** 9
 # the minimal cache memory size (Byte)
 PYTORCH_MIN_CACHE = 2 ** 20
+
+ACT_FUNCS = ["leakyrelu", "relu", "hardswish", "hardsigmoid"]
+POOL_OPS = ["maxpool2d", "avgpool2d", "adaptiveavgpool2d"]
+
+
+def get_data_type_size(data_type):
+    """
+    Computes the size of the given data type in bytes.
+
+    Args:
+        data_type (type): The data type to compute the size for.
+
+    Returns:
+        int: The size of the data type in bytes.
+    """
+    size_map = {
+        torch.float32: 4,
+        torch.float64: 8,
+        torch.float16: 2,
+        torch.int8: 1,
+        torch.int16: 2,
+        torch.int32: 4,
+        torch.int64: 8,
+        torch.uint8: 1
+    }
+    if data_type in size_map:
+        return size_map[data_type]
+    else:
+        raise ValueError(f"Unsupported data type: {data_type}")
 
 
 def get_elements(module: nn.Module, elements_type):
@@ -206,25 +233,159 @@ def mac_conv(module, input, output):
     return mac
 
 
+def compute_macin(module, input, output):
+    # MAC_conv = (C_in / G) x D^h_in x D^w_in x K_h x K_w x (C_out / G) x B
+    # MAC_pool = (C_in / G) x (D^h_in / S) x (D^w_in / S) x B
+    # MAC_bn = (2 x C_in x D^h_in x D^w_in x B) / G
+    # MAC_act = C x D^h_in x D^w_in x B / G
+    # MAC_fc = (C_in / G) x (C_out / G) x B
+
+    # Getting the operation name
+    op_name = module.__class__.__name__.lower()
+    # print(f'[DEBUG] Operation Name: {op_name}')
+
+    # Getting input
+    input = input[0]
+
+    # Getting the input tensor shape
+    input_dims = torch.tensor(input.shape[2:])
+
+    # Getting the input tensor data type
+    data_type = input.dtype
+    bit_depth = get_data_type_size(data_type)
+
+    # Computing MAC_in
+    if op_name == "conv2d":
+
+        in_channels = module.in_channels
+        out_channels = module.out_channels
+        kernel_dims = torch.tensor(module.kernel_size)
+        g = module.groups
+
+        mac_in = (in_channels // g) * torch.prod(input_dims) \
+            * torch.prod(kernel_dims) * (out_channels // g) * bit_depth
+
+    elif op_name in POOL_OPS:
+        in_channels = input.shape[1]
+
+        if hasattr(module, 'groups'):
+            g = module.num_groups
+        else:
+            g = 1
+
+        if op_name == "adaptiveavgpool2d":
+            s = 1
+        else:
+            s = module.stride
+
+        # Getting height input size
+        batch_size, num_channels, height, width = input.shape
+
+        mac_in = (in_channels // g) * (torch.div(height, s)) \
+            * (torch.div(width, s)) * bit_depth
+
+    elif op_name == "batchnorm2d":
+
+        in_channels = input.shape[1]
+        g = module.weight.shape[0] // module.num_features
+        g = torch.tensor(g)
+
+        mac_in = (2 * in_channels * torch.prod(input_dims) * bit_depth)
+        mac_in = torch.div(mac_in, g, rounding_mode='floor')
+
+    elif op_name in ACT_FUNCS:
+
+        in_channels = input.shape[1]
+
+        if hasattr(module, 'groups'):
+            g = module.num_groups
+        else:
+            g = 1
+
+        mac_in = (in_channels * torch.prod(input_dims) * bit_depth)
+        mac_in = torch.div(mac_in, g, rounding_mode='floor')
+
+    elif op_name == "linear":
+        in_channels = module.in_features
+        out_channels = module.out_features
+
+        if hasattr(module, 'groups'):
+            g = module.groups
+        else:
+            g = 1
+
+        mac_in = torch.div(in_channels, g) * torch.div(out_channels, g) \
+            * bit_depth
+    else:
+        raise ValueError(f"Unsupported operation name: {op_name}")
+
+    return mac_in.item()
+
+
+def compute_mac(module, input, output):
+    # Formulas
+    # MAC_conv = C_in x D^h_in x D^w_in x B
+    # MAC_bn = 2 x C_in x D^h_in x D^w_in x B
+    # MAC_in = MAC_conv +
+    # MAC_w =
+
+    # Getting the operation name
+    op_name = module.__class__.__name__.lower()
+    print(f'[DEBUG] Operation Name: {op_name}')
+
+    # Getting input
+    input = input[0]
+
+    # Getting input channels
+    if op_name == "conv2d":
+        in_channels = module.in_channels
+    else:
+        in_channels = input.shape[1]
+    # print(f'[DEBUG] In Channels: {in_channels}')
+
+    # Getting the input tensor shape
+    input_dims = torch.tensor(input.shape[2:])
+    # print(f'[DEBUG] Input Tensor Shape: {input_dims}')
+
+    # Getting the input tensor data type
+    data_type = input.dtype
+    bit_depth = get_data_type_size(data_type)
+    # print(f'[DEBUG] Bit-Depth : {bit_depth}')
+
+    # Computing MAC_in
+    mac_in = in_channels * torch.prod(input_dims) * bit_depth
+    print(f'[DEBUG] MAC_in: {mac_in}')
+
+    # Getting input channels and output size
+    # input = input[0]
+    # in_channels = input.shape[1]
+    # in_channels = module.in_channels
+    # macs
+
+
 def mac_counter(op, module, input, output):
-    mac = 0
+    mac = 0.0
 
-    if op.lower() == 'conv':
-        mac = mac_conv(module, input, output)
+    # DEBUGGING
+    mac_in = compute_macin(module, input, output)
+    # mac_w = compute_macw(module, input, output)
 
-    elif op.lower() == 'pool':
-        mac = mac_pool(module, input, output)
+    # if op.lower() == 'conv':
+    #     mac = mac_conv(module, input, output)
 
-    elif op.lower() == 'bn':
-        mac = mac_bn(module, input, output)
+    # elif op.lower() == 'pool':
+    #     mac = mac_pool(module, input, output)
 
-    elif op.lower() == 'linear':
-        mac = mac_linear(module, input, output)
+    # elif op.lower() == 'bn':
+    #     mac = mac_bn(module, input, output)
 
-    elif op.lower() == 'act':
-        mac = mac_act(module, input, output)
+    # elif op.lower() == 'linear':
+    #     mac = mac_linear(module, input, output)
 
-    return mac
+    # elif op.lower() == 'act':
+    #     mac = mac_act(module, input, output)
+
+    return mac_in
 
 
 def flops_act(input):
@@ -265,6 +426,7 @@ def flops_bn(module, input, output):
 def flops_pool(module, input, output):
     # Formula (avg pool) --> C_in x D^w_out x D^h_out x K_w x K_h
     # Formula (max pool) --> C_in x D^w_out x D^h_out x K_w x K_h x 2
+    op_name = module.__class__.__name__.lower()
 
     # Getting the shape of the input tensor (D^h_out x D^w_out)
     output_dims = torch.tensor(output.shape[-2:])
@@ -274,18 +436,17 @@ def flops_pool(module, input, output):
     in_channels = input.shape[1]
 
     # Computing flops for pool operation
-    if module.__class__.__name__.lower() == "adaptiveavgpool2d":
+    if op_name == "adaptiveavgpool2d":
         flops_pool = in_channels * torch.prod(output_dims)
 
-    elif module.__class__.__name__.lower() == "avgpool2d":
+    elif op_name == "avgpool2d" or op_name == "maxpool2d":
         # Getting the kernel size (K_w x K_h)
         kernel_dims = torch.tensor(module.kernel_size)
 
         flops_pool = in_channels * torch.prod(output_dims) \
             * torch.prod(kernel_dims)
 
-    # It is max pooling?
-    if module.__class__.__name__.lower() == "maxpool2d":
+    if op_name == "maxpool2d":
         flops_pool *= 2
 
     return flops_pool
@@ -435,18 +596,14 @@ def forward_conv_hook(module, input, output):
 
 HOOKS = {
     # Convolutions
-    nn.Conv1d: forward_conv_hook,
     nn.Conv2d: forward_conv_hook,
     # Activations
     nn.Sigmoid: forward_act_hook,
     nn.ReLU: forward_act_hook,
     nn.ReLU6: forward_act_hook,
-    nn.SiLU: forward_act_hook,
-    nn.GELU: forward_act_hook,
     nn.Hardswish: forward_act_hook,
     nn.Hardsigmoid: forward_act_hook,
     nn.LeakyReLU: forward_act_hook,
-    REU: forward_act_hook,
     # Poolings
     nn.AvgPool2d: forward_pool_hook,
     nn.MaxPool2d: forward_pool_hook,

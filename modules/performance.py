@@ -62,9 +62,6 @@ class Performance:
             self.handles += [
                 module.register_forward_hook(self.hooks[type(module)])
             ]
-        else:
-            pass
-            # print(f'[DEBUG] type module not added: {type(module)}')
 
     def remove_hooks(self):
         for handle in self.handles:
@@ -81,10 +78,10 @@ class Performance:
         self.tot_model_mem += module.__tot_mem__
 
     def get_tot_flops(self):
-        return float(Decimal(float(self.tot_flops)) / Decimal(1e6))
+        return float(Decimal(float(self.tot_flops)) / Decimal(1e9))
 
     def get_tot_mac(self):
-        return float(Decimal(self.tot_mac) / Decimal(1e6))
+        return float(Decimal(self.tot_mac) / Decimal(1e9))
 
     def get_tot_mem(self):
         return self.tot_model_mem
@@ -250,8 +247,9 @@ class Performance:
         print("[INFO] Model Input Shape:", input_data.size())
         print("[INFO] Model Output Shape:", output.size())
         print(f'[RESULTS] Model Params (M): {params}')
-        print(f'[RESULTS] Model FLOPs (M): {flops}')
-        print(f'[RESULTS] Model MAC (M): {mac}')
+        print(f'[RESULTS] Model FLOPs (G): {flops}')
+        print(f'[RESULTS] Model MAC (G): {mac}')
+        print(f'[RESULTS] Model Memory (MB): {mem}')
         print(f'[RESULTS] Model Memory Footprint (MB): {memf}')
         print(f'[RESULTS] Model Average Inference Time: {infer_time}')
 
