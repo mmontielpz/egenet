@@ -322,45 +322,125 @@ def compute_macin(module, input, output):
     return mac_in.item()
 
 
-def compute_mac(module, input, output):
-    # Formulas
-    # MAC_conv = C_in x D^h_in x D^w_in x B
-    # MAC_bn = 2 x C_in x D^h_in x D^w_in x B
-    # MAC_in = MAC_conv +
-    # MAC_w =
+def compute_macout(module, input, output):
+    # MAC_out = C_out x D^2_out x B
 
     # Getting the operation name
     op_name = module.__class__.__name__.lower()
-    print(f'[DEBUG] Operation Name: {op_name}')
+    # print(f'[DEBUG] Operation Name: {op_name}')
+
+    # Getting the input tensor data type
+    input = input[0]
+    data_type = input.dtype
+    bit_depth = get_data_type_size(data_type)
+
+    # Computing MAC_in
+    if op_name == "conv2d":
+        out_channels = module.out_channels
+
+    elif op_name in POOL_OPS:
+        out_channels = input.shape[1]
+
+    elif op_name == "batchnorm2d":
+        out_channels = module.num_features
+
+    elif op_name in ACT_FUNCS:
+        out_channels = output.shape[1]
+
+    elif op_name == "linear":
+        out_channels = module.out_features
+
+    else:
+        raise ValueError(f"Unsupported operation name: {op_name}")
+
+    # Getting the output dimensions
+    output_dims = torch.tensor(output.shape[-2:])
+
+    # Compute mac out
+    mac_out = out_channels * torch.prod(output_dims) * bit_depth
+
+    if isinstance(mac_out, torch.Tensor):
+        mac_out = mac_out.item()
+
+    return mac_out
+
+
+def compute_macw(module, input, output):
+    # D^2_out = D^h_out x D^w_out
+
+    # MAC_conv = (K^2 x C_in / G) x (C_out / G) x (D^2_out) x B
+    # MAC_bn = (4 x C / G) x B
+    # MAC_act = (C / G) x D^h x D^w x B
+    # MAC_fc = (C_in / G) x (C_out / G) x B
+
+    # Getting the operation name
+    op_name = module.__class__.__name__.lower()
+    # print(f'[DEBUG] Operation Name: {op_name}')
 
     # Getting input
     input = input[0]
 
-    # Getting input channels
-    if op_name == "conv2d":
-        in_channels = module.in_channels
-    else:
-        in_channels = input.shape[1]
-    # print(f'[DEBUG] In Channels: {in_channels}')
-
     # Getting the input tensor shape
     input_dims = torch.tensor(input.shape[2:])
-    # print(f'[DEBUG] Input Tensor Shape: {input_dims}')
 
     # Getting the input tensor data type
     data_type = input.dtype
     bit_depth = get_data_type_size(data_type)
-    # print(f'[DEBUG] Bit-Depth : {bit_depth}')
 
     # Computing MAC_in
-    mac_in = in_channels * torch.prod(input_dims) * bit_depth
-    print(f'[DEBUG] MAC_in: {mac_in}')
+    if op_name == "conv2d":
 
-    # Getting input channels and output size
-    # input = input[0]
-    # in_channels = input.shape[1]
-    # in_channels = module.in_channels
-    # macs
+        in_channels = module.in_channels
+        out_channels = module.out_channels
+        kernel_dims = torch.tensor(module.kernel_size)
+        g = module.groups
+
+        mac_w = torch.div((torch.prod(kernel_dims) * in_channels), g) * \
+            torch.div(out_channels, g) * torch.prod(input_dims) * bit_depth
+
+    elif op_name in POOL_OPS:
+        mac_w = 0
+
+    elif op_name == "batchnorm2d":
+
+        in_channels = input.shape[1]
+        output_channels = module.num_features
+        g = module.weight.shape[0] // output_channels
+        g = torch.tensor(g)
+
+        mac_w = (torch.div(4 * in_channels, g, rounding_mode='floor')) \
+            * bit_depth
+
+    elif op_name in ACT_FUNCS:
+        in_channels = input.shape[1]
+
+        if hasattr(module, 'groups'):
+            g = module.num_groups
+        else:
+            g = 1
+
+        mac_w = (torch.div(in_channels, g, rounding_mode="floor")) * \
+            torch.prod(input_dims) * bit_depth
+
+    elif op_name == "linear":
+        in_channels = module.in_features
+        out_channels = module.out_features
+
+        if hasattr(module, 'groups'):
+            g = module.groups
+        else:
+            g = 1
+
+        mac_w = (torch.div(in_channels, g, rounding_mode="floor")) * \
+            (torch.div(out_channels, g, rounding_mode="floor")) * bit_depth
+
+    else:
+        raise ValueError(f"Unsupported operation name: {op_name}")
+
+    if isinstance(mac_w, torch.Tensor):
+        mac_w = mac_w.item()
+
+    return mac_w
 
 
 def mac_counter(op, module, input, output):
@@ -368,24 +448,13 @@ def mac_counter(op, module, input, output):
 
     # DEBUGGING
     mac_in = compute_macin(module, input, output)
-    # mac_w = compute_macw(module, input, output)
+    mac_w = compute_macw(module, input, output)
+    mac_out = compute_macout(module, input, output)
 
-    # if op.lower() == 'conv':
-    #     mac = mac_conv(module, input, output)
+    # Computing the total mac complexity
+    mac = mac_in + mac_w + mac_out
 
-    # elif op.lower() == 'pool':
-    #     mac = mac_pool(module, input, output)
-
-    # elif op.lower() == 'bn':
-    #     mac = mac_bn(module, input, output)
-
-    # elif op.lower() == 'linear':
-    #     mac = mac_linear(module, input, output)
-
-    # elif op.lower() == 'act':
-    #     mac = mac_act(module, input, output)
-
-    return mac_in
+    return mac
 
 
 def flops_act(input):
