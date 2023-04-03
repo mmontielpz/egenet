@@ -457,10 +457,14 @@ def mac_counter(op, module, input, output):
     return mac
 
 
-def flops_act(input):
-    input = input[0]
-    act_flops = input.numel()
-    return act_flops
+def flops_act(module, input, output):
+    # Formula = C x H x W
+    # op_name = module.__class__.__name__.lower()
+    # print(f'[DEBUG] Operation {op_name}')
+
+    # Get the shape of the input tensor
+    input_shape = list(input[0].size())
+    return input_shape[1] * input_shape[2] * input_shape[3]
 
 
 def flops_linear(module, input, output):
@@ -568,7 +572,7 @@ def flops_counter(op, module, input, output):
         flops = flops_linear(module, input, output)
 
     elif op.lower() == 'act':
-        flops = flops_act(input)
+        flops = flops_act(module, input, output)
 
     return flops
 

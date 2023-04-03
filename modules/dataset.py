@@ -1,11 +1,13 @@
 import pathmagic
 
 import torch
+import random
 import numpy as np
+
+import torchvision.transforms as transforms
 
 from PIL import Image
 from torch.utils.data import Dataset
-
 
 from config import map_class
 
@@ -26,9 +28,22 @@ class TSDataset(Dataset):
         self.transform = transform
 
     def data_transformation(self, idx, img, label=None):
+        print(f'[DEBUG] Image Type: {type(img)}')
 
-        # Classification task
-        img = self.transform(image=img)['image']
+        print(type(self.transform))
+
+        if isinstance(self.transform, transforms.Compose):
+            print(f'[DEBUG] data type: {type(img)}')
+            print(f'[DEBUG] data shape: {img.shape}')
+
+            # Check if is numpy array
+            if isinstance(img, np.ndarray):
+                img = Image.fromarray(img)
+
+            img = self.transform(img)
+
+        else:
+            img = self.transform(image=img)['image']
 
         # Convert label class to torch tensor
         label = torch.as_tensor(label, dtype=torch.int64)
@@ -37,6 +52,14 @@ class TSDataset(Dataset):
             raise ValueError(f"{idx} sample get none img")
 
         return img, label
+
+    def get_random_sample(self):
+
+        # Generate a random idx
+        idx = random.randint(0, self.annotations.shape[0]-1)
+
+        # Getting random sample
+        return self.__getitem__(idx)
 
     def get_data(self, idx_type, idx):
 

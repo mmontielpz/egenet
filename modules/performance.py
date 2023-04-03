@@ -2,11 +2,17 @@ import pathmagic
 
 import gc
 import torch
+import pathlib
 import numpy as np
+import pandas as pd
 import torch.cuda as cuda
+
 
 from tqdm import tqdm
 from decimal import Decimal, getcontext
+import torchvision.transforms as transforms
+
+from modules.dataset import TSDataset
 
 assert pathmagic
 
@@ -180,7 +186,7 @@ class Performance:
         return infer_time
 
     def model_benchmark(self, model, input_shape=(32, 3, 224, 224),
-                        dtype='fp32', nwarmup=50, nruns=100):
+                        dtype='fp32', nwarmup=100, nruns=100):
 
         # Freeze parameters
         for param in model.parameters():
@@ -217,7 +223,7 @@ class Performance:
 
         # Warming up
         print("[INFO] Warmup begins...")
-        self.run_warmups(nwarmup, model, input_data.expand(32, -1, -1, -1))
+        self.run_warmups(nwarmup, model, input_data.expand(1, -1, -1, -1))
         print("[INFO] Warmup ends...")
 
         # Measure Inference Time
@@ -254,6 +260,68 @@ class Performance:
         print(f'[RESULTS] Model Average Inference Time: {infer_time}')
 
         return infer_time, flops, mac, memf, params
+
+    def read_data(self, img_size):
+
+        # Create transformation
+        data_transform = transforms.Compose([
+            transforms.Resize((img_size[0], img_size[1])),
+            transforms.ToTensor(),
+            transforms.Normalize(
+                mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
+        ])
+
+        # Getting data workspace
+        workspace_path = pathlib.Path().absolute()
+        workspace_path = workspace_path.parent
+        workspace_path = str(workspace_path)
+
+        # Setting the data path
+        dataset_name = "lisaC"
+        data_path = workspace_path + '/' + "data" + '/'
+        data_path += dataset_name
+        data_path += '/'
+
+        # Read Test set
+        csv_test = data_path + "gt_test.csv"
+        df_test = pd.read_csv(csv_test, sep=";", engine="python")
+
+        data = TSDataset(dataset_name=dataset_name.lower(),
+                         annotations=df_test,
+                         root_path=data_path,
+                         transform=data_transform)
+
+        return data
+
+    def run_test(self, img_size, model, max_runs):
+        run = 0
+
+        # Getting the data
+        data = self.read_data(img_size)
+
+        while max_runs > run:
+
+            # Getting random sample from dataset
+            sample = data.get_random_sample()
+
+            # Extracting data
+            (x, y) = sample
+
+            # Adding dummy batch size
+            x = x.unsqueeze(0)
+
+            # Send to device
+            x = x.to("cuda")
+
+            # Make model prediction
+            _ = model(x)
+
+            # Counting runs
+            run += 1
+
+            print(f'[INFO] Run {run} of {self.max_runs}')
+
+        print("[INFO] All runs are over!!!")
 
     def get_model_performance(self, model):
         dummy_x = torch.rand(size=(3,
