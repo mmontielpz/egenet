@@ -16,6 +16,7 @@ import albumentations as A
 from tqdm import tqdm
 from torch.utils.data import DataLoader
 from albumentations.pytorch import ToTensorV2
+from balanced_loss import Loss
 
 from modules.loss import FocalLoss
 from modules.dataset import TSDataset
@@ -323,7 +324,14 @@ def build_loss(cfg):
     if cfg.SOLVER.LOSS_FN.lower() == 'cross':
         loss_fn = nn.CrossEntropyLoss()
     elif cfg.SOLVER.LOSS_FN.lower() == 'focal':
-        loss_fn = FocalLoss()
+        loss_fn = Loss(
+            loss_type="focal_loss",
+            beta=0.999,
+            fl_gamma=2,
+            samples_per_class=cfg.DATASET.SAMPLES_PER_CLASS,
+            class_balanced=False,
+        )
+        # loss_fn = FocalLoss()
     else:
         raise ValueError(f"{cfg.SOLVER.LOSS_FN.lower()} don't found")
 
@@ -492,19 +500,8 @@ def one_epoch(params, mode):
             # Prediction
             y_pred = model(x)
 
-            if isinstance(loss_fn, type(FocalLoss())):
-
-                # Applying one-hot encoder
-                target = one_hot_batch(y.unsqueeze(1),
-                                       num_classes=num_classes).float()
-
-                # Compute loss
-                loss = loss_fn(y_pred, target)
-
-            else:
-
-                # Compute loss
-                loss = loss_fn(y_pred, y)
+            # New Focal Loss
+            loss = loss_fn(y_pred, y)
 
             # Backward
             loss.backward()
@@ -718,11 +715,11 @@ def training(params):
 
         # Adding losses
         train_losses.append(train_loss)
-        train_f1score = round(train_f1score, 4)
+        # train_f1score = round(train_f1score, 4)
         train_f1scores.append(train_f1score)
 
         valid_losses.append(valid_loss)
-        valid_f1score = round(valid_f1score, 4)
+        # valid_f1score = round(valid_f1score, 4)
         valid_f1scores.append(valid_f1score)
 
         # Create new df and add data
@@ -733,7 +730,7 @@ def training(params):
         # Write to csv file
         df.to_csv(csv_file, mode='a', header=False, index=False)
 
-        print(f'|Epoch {epoch} | Valid loss {valid_loss} | Macro F1-Score: {valid_f1score}\n')
+        print(f'|Epoch {epoch} | Valid loss {math.ceil(valid_loss * 10000) / 10000} | Macro F1-Score: {valid_f1score}\n')
 
     dict_losses = {}
     dict_losses["train_losses"] = train_losses

@@ -20,6 +20,7 @@ from modules.model import build_model
 
 from modules.utils import (
     pkl, _init_logger, get_path, get_num_classes,
+    get_samples_per_class
 )
 
 from modules.mltools import (
@@ -138,13 +139,14 @@ def train_model(args, _logger):
     # Dataset configuration
     cfg.DATASET.NAME = args.dataset_name
     cfg.DATASET.NUM_CLASSES = get_num_classes(cfg.DATASET.NAME)
+    cfg.DATASET.SAMPLES_PER_CLASS = get_samples_per_class(args.dataset_name)
 
     # Solver configuration
     cfg.SOLVER.LOSS_FN = 'focal'
     cfg.SOLVER.EPOCHS = args.num_epochs
 
     # Model configuration
-    cfg.MODEL.NAME = 'nca'
+    cfg.MODEL.NAME = 'egenet'
 
     # Training
     train_out = train(cfg, _logger)
@@ -176,7 +178,7 @@ def main(args):
     cfg.SOLVER.EPOCHS = args.num_epochs
 
     # Model configuration
-    cfg.MODEL.NAME = 'nca'
+    cfg.MODEL.NAME = args.model_name
 
     # Training
     train_out = train(cfg, _logger)
@@ -194,7 +196,7 @@ if __name__ == "__main__":
                         help='Specify dataset name')
     parser.add_argument('--num_epochs', type=int, default=25,
                         help='Set the number of epochs')
-    parser.add_argument('--model_name', type=str, default='nca',
+    parser.add_argument('--model_name', type=str, default='egenet',
                         help='Specify model name')
 
     args = parser.parse_args()

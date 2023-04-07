@@ -28,13 +28,8 @@ class TSDataset(Dataset):
         self.transform = transform
 
     def data_transformation(self, idx, img, label=None):
-        print(f'[DEBUG] Image Type: {type(img)}')
-
-        print(type(self.transform))
 
         if isinstance(self.transform, transforms.Compose):
-            print(f'[DEBUG] data type: {type(img)}')
-            print(f'[DEBUG] data shape: {img.shape}')
 
             # Check if is numpy array
             if isinstance(img, np.ndarray):

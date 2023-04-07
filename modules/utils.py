@@ -18,6 +18,48 @@ from sklearn.model_selection import train_test_split
 assert pathmagic
 
 
+def get_samples_per_class(dataset_name, train=True):
+
+    if not dataset_name.lower() == 'gtsrb' and not dataset_name.lower() == 'lisac' \
+            and not dataset_name.lower() == 'lisad':
+        raise ValueError(f"{dataset_name} doesn't found")
+
+    # Read data
+    dataset_path = "/workspace/nca2022/data/" + dataset_name + "/"
+
+    if train:
+        mode = "train"
+    else:
+        mode = "test"
+
+    csv_dataset = dataset_path + "gt_" + mode + ".csv"
+    data = pd.read_csv(csv_dataset, sep=";", engine="python")
+
+    # Get samples by class id
+    min_class_id = data["label"].min()
+    max_class_id = data["label"].max()
+
+    classes = {}
+
+    # Count samples by class
+    for class_id in range(min_class_id, max_class_id+1):
+
+        # Get samples by class
+        class_samples = data.loc[data["label"] == class_id]
+
+        # Append class samples
+        class_samples = class_samples["label"].tolist()
+
+        # Get the numb of samples
+        classes[class_id] = len(class_samples)
+
+    return classes
+
+
+
+
+
+
 def make_directory(path):
     try:
         os.mkdir(path)
