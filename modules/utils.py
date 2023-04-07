@@ -39,9 +39,8 @@ def get_samples_per_class(dataset_name, train=True):
     min_class_id = data["label"].min()
     max_class_id = data["label"].max()
 
-    classes = {}
-
     # Count samples by class
+    classes = []
     for class_id in range(min_class_id, max_class_id+1):
 
         # Get samples by class
@@ -51,7 +50,7 @@ def get_samples_per_class(dataset_name, train=True):
         class_samples = class_samples["label"].tolist()
 
         # Get the numb of samples
-        classes[class_id] = len(class_samples)
+        classes.append(len(class_samples))
 
     return classes
 

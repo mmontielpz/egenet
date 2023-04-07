@@ -643,8 +643,11 @@ def training(params):
 
     df = pd.DataFrame(columns=cols)
 
+    # Getting dataset name
+    dataset_name = params["dataset_name"]
+
     # Create csv file
-    csv_name = "global_losses.csv"
+    csv_name = dataset_name + "_global_losses.csv"
     csv_file = params["model_path"] + csv_name
 
     # Write csv file

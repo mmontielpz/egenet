@@ -18,7 +18,8 @@ from config import (
 from modules.model import build_model
 
 from modules.utils import (
-    pkl, _init_logger, get_path, get_num_classes, set_model_cfg
+    pkl, _init_logger, get_path, get_num_classes, set_model_cfg,
+    get_samples_per_class
 )
 
 from modules.mltools import (
@@ -124,9 +125,10 @@ def test_model(args, _logger):
     # Dataset configuration
     cfg.DATASET.NAME = args.dataset_name
     cfg.DATASET.NUM_CLASSES = get_num_classes(cfg.DATASET.NAME)
+    cfg.DATASET.SAMPLES_PER_CLASS = get_samples_per_class(args.dataset_name)
 
     # Model configuration
-    cfg.MODEL.NAME = "nca"
+    cfg.MODEL.NAME = args.model_name
 
     # Testing
     test_out = test(cfg, _logger)
@@ -152,9 +154,10 @@ def main(args):
     # Dataset configuration
     cfg.DATASET.NAME = args.dataset_name
     cfg.DATASET.NUM_CLASSES = get_num_classes(cfg.DATASET.NAME)
+    cfg.DATASET.SAMPLES_PER_CLASS = get_samples_per_class(args.dataset_name)
 
     # Model configuration
-    cfg.MODEL.NAME = "nca"
+    cfg.MODEL.NAME = args.model_name
 
     # Training
     test_out = test(cfg, _logger)
@@ -170,7 +173,7 @@ if __name__ == "__main__":
 
     parser.add_argument('--dataset_name', type=str, default='lisaC',
                         help='Specify dataset name')
-    parser.add_argument('--model_name', type=str, default='nca',
+    parser.add_argument('--model_name', type=str, default='egenet',
                         help='Specify model name')
 
     args = parser.parse_args()

@@ -66,6 +66,7 @@ def train(cfg, logger):
     # Setting train parameters
     params = {}
 
+    params["dataset_name"] = cfg.DATASET.NAME
     params["num_classes"] = cfg.DATASET.NUM_CLASSES
     params["model_path"] = train_path
     params["num_epochs"] = cfg.SOLVER.EPOCHS
@@ -171,6 +172,7 @@ def main(args):
 
     # Dataset configuration
     cfg.DATASET.NAME = args.dataset_name
+    cfg.DATASET.SAMPLES_PER_CLASS = get_samples_per_class(args.dataset_name)
     cfg.DATASET.NUM_CLASSES = get_num_classes(cfg.DATASET.NAME)
 
     # Solver configuration
