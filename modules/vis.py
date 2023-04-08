@@ -345,9 +345,11 @@ def plot_hist_sets(sets):
 def plot_cm(dataset_name, cm, fig_name, num_classes, debug=True):
 
     if dataset_name.lower() == "lisac":
+        font_size = 5
         scale_base = 0.05
     elif dataset_name.lower() == "gtsrb":
-        scale_base = 0.025
+        font_size = 2.5
+        scale_base = 0.015
     else:
         raise ValueError(f"The dataset name: {dataset_name} doesn't exists!")
 
@@ -365,7 +367,8 @@ def plot_cm(dataset_name, cm, fig_name, num_classes, debug=True):
         fmt="d",
         square=True,
         linewidths=0.5,
-        annot_kws={"fontsize": 5, "fontweight": "normal", "fontfamily": "sans-serif"}
+        annot_kws={"fontsize": font_size,
+                   "fontweight": "normal", "fontfamily": "sans-serif"}
     )
     ax.set_xlabel("Predicted Class")
     ax.set_ylabel("Actual Class")

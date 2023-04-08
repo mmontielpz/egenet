@@ -279,18 +279,27 @@ def get_results(cfg, logger):
     test_metrics = {}
     test_metrics = pkl(test_res, test_metrics, False)
 
+    if cfg.DATASET.NAME.lower() == "lisac":
+        fig_size = [16, 16]
+
+    elif cfg.DATASET.NAME.lower() == "gtsrb":
+        fig_size = [8, 8]
+
+    else:
+        raise ValueError(f"The dataset name {cfg.DATASET.NAME} doesn't exists")
+
     plot_cfg = {
         "font.family": "sans-serif",
         "font.weight": "normal",
         "axes.labelweight": "normal",
         "lines.markersize": 2,
-        "axes.labelsize": 10,
-        "xtick.labelsize": 10,
-        "ytick.labelsize": 10,
-        "legend.fontsize": 10,
-        "legend.title_fontsize": 10,
+        "axes.labelsize": 12,
+        "xtick.labelsize": 12,
+        "ytick.labelsize": 12,
+        "legend.fontsize": 12,
+        "legend.title_fontsize": 12,
         "text.usetex": False,
-        "figure.figsize": [16, 16],
+        "figure.figsize": fig_size,
         "figure.dpi": 300,
     }
 
