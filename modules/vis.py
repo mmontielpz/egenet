@@ -2,8 +2,6 @@ import pathmagic
 
 from config import map_class
 
-import torch
-import math
 import numpy as np
 
 import scipy.stats as stats
@@ -12,7 +10,7 @@ import seaborn as sns
 import matplotlib.pyplot as plt
 
 from modules.mltools import compute_class_roc
-from modules.utils import check_img, add_newline, inv_norm
+from modules.utils import check_img, add_newline
 
 assert pathmagic
 
@@ -242,7 +240,7 @@ def plot_curves(data, curve_type, fig_name, debug=True):
     plt.close(fig)
 
 
-def plot_classification(sample, prediction, fig_name):
+def plot_classification(sample, prediction, fig_name, latex=False):
 
     # Sets up our plot
     plt.figure()
@@ -275,13 +273,19 @@ def plot_classification(sample, prediction, fig_name):
     ax = sns.barplot(x=top_probs, y=top_classes, color=sns.color_palette()[0])
 
     # List of tick labels
-    y_tick_labels = [class_name + "\n(" + str(p) + "\%)" for p, class_name in zip(top_probs, top_classes)]
+    if latex:
+        y_tick_labels = [class_name + "\n(" + str(p) + "\%)" for p, class_name in zip(top_probs, top_classes)]
+    else:
+        y_tick_labels = [class_name + "\n(" + str(p) + "%)" for p, class_name in zip(top_probs, top_classes)]
 
     # Set the y-axis ticks to display percentages
     ax.set_yticklabels(y_tick_labels)
 
     # Set the y-axis label to indicate the probabilities are percentages
-    ax.set_xlabel('Class Probability (\%)')
+    if latex:
+        ax.set_xlabel('Class Probability (\%)')
+    else:
+        ax.set_xlabel('Class Probability (%)')
 
     title_ = title_.replace(" ", "")
     title_ = title_.replace("/", "")
@@ -338,10 +342,17 @@ def plot_hist_sets(sets):
     # plt.close(fig)
 
 
-def plot_cm(cm, fig_name, num_classes, debug=True):
+def plot_cm(dataset_name, cm, fig_name, num_classes, debug=True):
+
+    if dataset_name.lower() == "lisac":
+        scale_base = 0.05
+    elif dataset_name.lower() == "gtsrb":
+        scale_base = 0.025
+    else:
+        raise ValueError(f"The dataset name: {dataset_name} doesn't exists!")
 
     # Get font scale
-    scale_ratio = num_classes * 0.010
+    scale_ratio = num_classes * scale_base
     scale_ratio = round(scale_ratio, 2)
 
     sns.set(font_scale=scale_ratio)
@@ -354,7 +365,7 @@ def plot_cm(cm, fig_name, num_classes, debug=True):
         fmt="d",
         square=True,
         linewidths=0.5,
-        annot_kws={"fontsize": 3.5, "fontweight": "normal", "fontfamily": "sans-serif"}
+        annot_kws={"fontsize": 5, "fontweight": "normal", "fontfamily": "sans-serif"}
     )
     ax.set_xlabel("Predicted Class")
     ax.set_ylabel("Actual Class")

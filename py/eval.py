@@ -10,7 +10,6 @@ import torch
 import logging
 import argparse
 
-import random
 import numpy as np
 import pandas as pd
 import torch.cuda as cuda
@@ -246,7 +245,7 @@ def get_results(cfg, logger):
         "ytick.labelsize": 16,
         "legend.fontsize": 16,
         "legend.title_fontsize": 16,
-        "text.usetex": True,
+        "text.usetex": False,
         "figure.figsize": [8, 8],
         "figure.dpi": 300,
     }
@@ -266,12 +265,12 @@ def get_results(cfg, logger):
     train_metrics = pkl(pkl_file, train_metrics, False)
 
     # Save losses
-    svg_file = train_path + cfg.DATASET.NAME + "_train_eval_losses.png"
+    svg_file = res_path + cfg.DATASET.NAME + "_train_eval_losses.png"
     plot_curves(train_metrics, "loss", svg_file, debug=False)
     logger.info('Losses saved')
 
     # Save f1-scores
-    svg_file = train_path + cfg.DATASET.NAME + "_train_eval_f1scores.png"
+    svg_file = res_path + cfg.DATASET.NAME + "_train_eval_f1scores.png"
     plot_curves(train_metrics, "f1score", svg_file, debug=False)
     logger.info('F1scores saved')
 
@@ -280,10 +279,26 @@ def get_results(cfg, logger):
     test_metrics = {}
     test_metrics = pkl(test_res, test_metrics, False)
 
+    plot_cfg = {
+        "font.family": "sans-serif",
+        "font.weight": "normal",
+        "axes.labelweight": "normal",
+        "lines.markersize": 2,
+        "axes.labelsize": 10,
+        "xtick.labelsize": 10,
+        "ytick.labelsize": 10,
+        "legend.fontsize": 10,
+        "legend.title_fontsize": 10,
+        "text.usetex": False,
+        "figure.figsize": [16, 16],
+        "figure.dpi": 300,
+    }
+
     # Getting confusion matrix
     test_cm = test_metrics["metrics"].cm
     svg_file = res_path + cfg.DATASET.NAME + "_cm.png"
-    plot_cm(test_cm, svg_file, cfg.DATASET.NUM_CLASSES, debug=False)
+    plot_cm(cfg.DATASET.NAME, test_cm, svg_file,
+            cfg.DATASET.NUM_CLASSES, debug=False)
     logger.info('Confusion Matrix saved')
 
     # Getting Top-1/5 accuracy
@@ -374,10 +389,10 @@ def get_results(cfg, logger):
         "xtick.labelsize": 16,
         "ytick.labelsize": 16,
         "legend.fontsize": 16,
-        "legend.title_fontsize": 18,
-        "text.usetex": True,
+        "legend.title_fontsize": 24,
+        "text.usetex": False,
         # "figure.figsize": [8, 8],
-        "figure.figsize": [16, 16],
+        "figure.figsize": [22, 22],
         "figure.dpi": 300,
     }
 
@@ -385,7 +400,6 @@ def get_results(cfg, logger):
 
     # Inference Classification
     get_inferences("minor", top_samples, cfg.DATASET.NAME)
-    get_inferences("major", top_samples, cfg.DATASET.NAME)
 
     plot_cfg = {
         "font.family": "sans-serif",
@@ -397,7 +411,7 @@ def get_results(cfg, logger):
         "ytick.labelsize": 16,
         "legend.fontsize": 16,
         "legend.title_fontsize": 18,
-        "text.usetex": True,
+        "text.usetex": False,
         # "figure.figsize": [8, 8],
         "figure.figsize": [24, 24],
         "figure.dpi": 96,
@@ -559,7 +573,6 @@ def get_results(cfg, logger):
 #
 #     # Getting results
 #     get_results(cfg, _logger)
-
 
 
 def main(args):

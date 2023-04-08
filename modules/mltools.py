@@ -761,7 +761,7 @@ def testing(params):
     loss = epoch_metrics["loss"]
     f1score = epoch_metrics["f1score"]
 
-    print(f'| Test Loss {loss}| Macro F1-Score {f1score}\n')
+    print(f'| Test Loss {math.ceil(loss * 10000) / 10000}| Macro F1-Score {f1score}\n')
 
     return epoch_metrics
 
