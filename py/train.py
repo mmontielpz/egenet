@@ -96,7 +96,8 @@ def save_train_res(cfg, train_out, logger):
     train_path = get_path('train')
 
     # Save model weights
-    model_name = cfg.DATASET.NAME.lower() + "_" + cfg.MODEL.NAME
+    model_name = cfg.DATASET.NAME.lower() + "-" + cfg.MODEL.NAME + \
+        "x" + str(cfg.DATASET.IMAGE_SIZE)
     ckp_model = train_path + model_name + ".pth"
 
     checkpoint = {
@@ -104,8 +105,6 @@ def save_train_res(cfg, train_out, logger):
         'epoch': len(dict_losses["train_losses"]),
         'valid_f1score': dict_losses["valid_f1scores"][-1],
         'model_state_dict': model.state_dict(),
-        # 'loss_fn': loss_fn,
-        # 'optimizer_state_dict': optimizer.state_dict(),
         'class_id_to_name': model.class_id_to_name
     }
 
@@ -118,7 +117,8 @@ def save_train_res(cfg, train_out, logger):
     }
 
     # Save the model configuration
-    pkl_file = train_path + model_name + "_cfg.pkl"
+    pkl_file = train_path + model_name + "x" + str(cfg.DATASET.IMAGE_SIZE) \
+        + "-cfg.pkl"
     pkl(pkl_file, model_cfg, mode=True)
 
     # Saving checkpoint

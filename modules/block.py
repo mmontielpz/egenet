@@ -33,14 +33,17 @@ class EffConv(nn.Module):
         self.pw = nn.Conv2d(in_fts, out_fts, 1, 1, 0, bias=False)
 
     def forward(self, x):
+        # print(f'[DEBUG] (EffConv) Input Tensor Shape: {x.shape}')
 
         # DDConv1
         x = self.dd1w1xN(x)
         x = self.dd1wNx1(x)
+        # print(f'[DEBUG] (EffConv: dd1w) Output Tensor Shape: {x.shape}')
 
         # DDConv2
         x = self.dd2w1xN(x)
         x = self.dd2wNx1(x)
+        # print(f'[DEBUG] (EffConv: dd2w) Output Tensor Shape: {x.shape}')
 
         # DDConv3
         x = self.dd3w1xN(x)
@@ -96,6 +99,7 @@ class LWTBlock(nn.Module):
 
         # Create list of block operations
         self.ops = list()
+        # print(f'[DEBUG] (LWTBlock: feature map): {fmap_size}')
 
         # Validate feature map can apply efficient convolution
         if fmap_size > 7:

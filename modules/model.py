@@ -124,10 +124,16 @@ class EGENet(nn.Module):
 
         for layer in self.model:
 
+            # print()
+            # print(f'[DEBUG] Input Tensor Shape: {x.shape}')
+
             if isinstance(layer, nn.Linear):
                 x = layer(x.flatten(1))
             else:
                 x = layer(x)
+
+            # print(f'[DEBUG] Output Tensor Shape: {x.shape}')
+            # print()
 
         return x
 

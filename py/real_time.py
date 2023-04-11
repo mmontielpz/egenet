@@ -147,6 +147,7 @@ def main(args):
     # Dataset configuration
     cfg.MODEL.NAME = args.model_name
     cfg.DATASET.NAME = args.dataset_name
+    cfg.DATASET.IMAGE_SIZE = args.img_size
     cfg.DATASET.NUM_CLASSES = get_num_classes(cfg.DATASET.NAME)
 
     # Set benchmark configuration

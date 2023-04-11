@@ -242,12 +242,12 @@ class Performance:
         mem = self.get_model_mem()
 
         # Convert to float and rounding
-        params = round(float(params), 2)
-        infer_time = round(float(infer_time), 2)
-        flops = round(float(flops), 2)
-        mac = round(float(mac), 2)
-        mem = round(float(mem), 2)
-        memf = round(float(memf), 2)
+        params = round(float(params), 4)
+        infer_time = round(float(infer_time), 4)
+        flops = round(float(flops), 4)
+        mac = round(float(mac), 4)
+        mem = round(float(mem), 4)
+        memf = round(float(memf), 4)
 
         # Get model performance metrics (FLOPs, MACs, memory footprint)
         print("[INFO] Model Input Shape:", input_data.size())
