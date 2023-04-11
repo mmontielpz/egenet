@@ -733,7 +733,11 @@ def training(params):
         # Write to csv file
         df.to_csv(csv_file, mode='a', header=False, index=False)
 
-        print(f'|Epoch {epoch} | Valid loss {math.ceil(valid_loss * 10000) / 10000} | Macro F1-Score: {valid_f1score}\n')
+        # Check if valid_loss is NaN
+        if math.isnan(valid_loss):
+            print(f"Valid Loss contains NaN value: {valid_loss}")
+        else:
+            print(f'|Epoch {epoch} | Valid loss {math.ceil(valid_loss * 10000) / 10000} | Macro F1-Score: {valid_f1score}\n')
 
     dict_losses = {}
     dict_losses["train_losses"] = train_losses

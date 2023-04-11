@@ -4,6 +4,8 @@ import math
 import torch
 import torch.nn as nn
 
+from functools import reduce
+
 assert pathmagic
 
 # some pytorch low-level memory management constant
@@ -126,111 +128,6 @@ def get_param_count(module: nn.Module, name: str, param: torch.Tensor):
             return parameter_count, without_suffix
 
     return param.nelement(), name
-
-
-def mac_linear(module, input, output):
-
-    # Get in/out channels
-    input = input[0]
-    c1 = input.shape[1]
-    c2 = output.shape[1]
-
-    # Get spatial feature size
-    feature_size = tuple(input.shape[-2:])
-
-    if len(feature_size) == 0:
-        feature_size = (1, 1)
-
-    w, h = feature_size
-
-    # Calculate mac
-    mac = (h * w) * (c1 + c2) + (c1 * c2)
-
-    return mac
-
-
-def mac_act(module, input, output):
-
-    # Get in/out channels
-    input = input[0]
-    c1 = input.shape[1]
-    c2 = output.shape[1]
-
-    # Get spatial feature size
-    # feature_size = tuple(input.shape[2:])
-    feature_size = tuple(input.shape[-2:])
-
-    if len(feature_size) == 0:
-        feature_size = (1, 1)
-
-    w, h = feature_size
-
-    # Calculate mac
-    mac = (h * w) * (c1 + c2) + (c1 * c2)
-
-    return mac
-
-
-def mac_bn(module, input, output):
-
-    # Get in/out channels
-    input = input[0]
-    c1 = input.shape[1]
-    c2 = output.shape[1]
-
-    # Get spatial feature size
-    feature_size = tuple(input.shape[-2:])
-    w, h = feature_size
-
-    if module.affine:
-        lr_fts = 2
-    else:
-        lr_fts = 1
-
-    # Calculate mac
-    mac = (h * w) * (c1 + c2) + (c1 * c2)*lr_fts
-
-    return mac
-
-
-def mac_pool(module, input, output):
-
-    # Get in/out channels
-    input = input[0]
-    c1 = input.shape[1]
-    c2 = output.shape[1]
-
-    # Get spatial feature size
-    feature_size = tuple(input.shape[-2:])
-    w, h = feature_size
-
-    # Calculate mac
-    mac = (h * w) * (c1 + c2) + (c1 * c2)
-
-    return mac
-
-
-def mac_conv(module, input, output):
-
-    # Get in/out channels
-    c1 = module.in_channels
-    c2 = module.out_channels
-
-    # Get spatial feature size
-    input = input[0]
-    feature_size = tuple(input.shape[-2:])
-    w, h = feature_size
-
-    # Get groups convolution
-    g = module.groups
-
-    # Calculate computational cost B
-    B = (h * w * c1 * c2) / g
-
-    # Calculate mac
-    mac = (h * w * c1) + ((B * g) / c1) + (B / (h * w))
-
-    return mac
 
 
 def compute_macin(module, input, output):
@@ -464,7 +361,8 @@ def flops_act(module, input, output):
 
     # Get the shape of the input tensor
     input_shape = list(input[0].size())
-    return input_shape[1] * input_shape[2] * input_shape[3]
+
+    return reduce(lambda x, y: x * y, input_shape)
 
 
 def flops_linear(module, input, output):

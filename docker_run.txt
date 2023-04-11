@@ -1,5 +1,5 @@
 # Working only on text/terminal mode
-docker run --net=host --gpus all -it --shm-size 8G -v $(pwd):/workspace/nca2022 -w /workspace/nca2022 mmontielpz/dl:lastest
+docker run --net=host --gpus all -it --shm-size 8G -v $(pwd):/workspace/nca2022 -w /workspace/nca2022 mmontielpz/dl:latest
 
 # Using Display for GUI (showing with matplotlib, opencv, etc)
 docker run --net=host --gpus all -it -e DISPLAY=$DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix --shm-size 8G -v $(pwd):/workspace/nca2022 -w /workspace/nca2022 mmontielpz/dl:v3

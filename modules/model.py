@@ -23,11 +23,7 @@ def build_model(cfg):
 
         model.classifier[-1] = nn.Sequential(
             nn.Linear(in_features=model.classifier[-1].in_features,
-                      out_features=model.classifier[-1].in_features),
-            nn.ReLU(),
-            nn.Dropout(),
-            nn.Linear(in_features=model.classifier[-1].in_features,
-                      out_features=cfg.DATASET.NUM_CLASSES),
+                      out_features=cfg.DATASET.NUM_CLASSES)
         )
 
     elif cfg.MODEL.NAME.lower() == 'shufflenetv2':
@@ -39,11 +35,7 @@ def build_model(cfg):
                 param.requires_grad = False
 
         model.fc = nn.Sequential(
-            nn.Linear(model.fc.in_features, model.fc.in_features),
-            nn.ReLU(),
-            nn.Dropout(),
-            nn.Linear(model.fc.in_features,
-                      cfg.DATASET.NUM_CLASSES),
+            nn.Linear(model.fc.in_features, cfg.DATASET.NUM_CLASSES)
         )
 
     elif cfg.MODEL.NAME.lower() == 'squeezenet':
