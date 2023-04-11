@@ -59,7 +59,8 @@ def top_accs(dataset_name):
 
     # Load model weights
     train_path = get_path("train")
-    model_name = cfg.DATASET.NAME.lower() + "_" + cfg.MODEL.NAME + ".pth"
+    model_name = cfg.DATASET.NAME.lower() + "-" + cfg.MODEL.NAME + "x" + \
+        str(cfg.DATASET.IMAGE_SIZE) + ".pth"
     ckp_model = train_path + model_name
 
     ckp_cfg = {}
@@ -74,6 +75,7 @@ def top_accs(dataset_name):
     model = model.to("cuda")
 
     # Top-N accuracies
+    # def compute_tot_accuracy(self):
     acc_1 = compute_topn_accuracy(model, dataloader, k=1)
     acc_5 = compute_topn_accuracy(model, dataloader, k=5)
 
@@ -100,7 +102,8 @@ def get_inferences(eval_type, samples, dataset_name):
 
     # Load model weights
     train_path = get_path("train")
-    model_name = cfg.DATASET.NAME.lower() + "_" + cfg.MODEL.NAME + ".pth"
+    model_name = cfg.DATASET.NAME.lower() + "-" + cfg.MODEL.NAME + "x" + \
+        str(cfg.DATASET.IMAGE_SIZE) + ".pth"
     ckp_model = train_path + model_name
 
     ckp_cfg = {}
@@ -177,7 +180,7 @@ def get_top_samples(dataset_name, num_samples=5):
 
 def get_macro_res(test, samples, eval_type="minor"):
 
-    col_names = [eval_type, 'f1-score', 'prec', 'rec']
+    col_names = [eval_type, 'accuracy', 'f1-score', 'prec', 'rec']
     df_metrics = pd.DataFrame(columns=col_names)
 
     if eval_type.lower() != "all":
@@ -189,6 +192,7 @@ def get_macro_res(test, samples, eval_type="minor"):
         # Getting the number of classes
         class_ids = samples[eval_type]
 
+    accs = []
     precs = []
     recs = []
     f1scores = []
@@ -196,38 +200,45 @@ def get_macro_res(test, samples, eval_type="minor"):
     for class_id in class_ids:
 
         # Getting prec, rec and f1-score for specific class
+        acc = test.compute_class_accuracy(class_id)
         prec = test.compute_class_prec(class_id)
         rec = test.compute_class_rec(class_id)
         f1score = test.compute_class_f1score(class_id)
 
+        accs.append(acc)
         precs.append(prec)
         recs.append(rec)
         f1scores.append(f1score)
 
     # Convert to np array
+    acc = np.array(accs)
     prec = np.array(precs)
     rec = np.array(rec)
     f1score = np.array(f1scores)
 
     # Getting mean
+    acc = np.mean(acc)
     prec = np.mean(prec)
     rec = np.mean(rec)
     f1score = np.mean(f1score)
 
     # Rounding results
+    acc = round(acc, 4)
+    acc = acc * 100
     prec = round(prec, 4)
     rec = round(rec, 4)
     f1score = round(f1score, 4)
 
     res = {}
 
+    res["acc"] = acc
     res["prec"] = prec
     res["rec"] = rec
     res["f1score"] = f1score
 
     # Append data
     df_metrics = df_metrics.append(pd.DataFrame(
-        [[eval_type, f1score, prec, rec]],
+        [[eval_type, acc, f1score, prec, rec]],
         columns=col_names), ignore_index=True)
 
     return df_metrics
@@ -318,17 +329,27 @@ def get_results(cfg, logger):
     csv_metrics = results_path + cfg.DATASET.NAME + "_top_accs_metrics.csv"
     res_accs.to_csv(csv_metrics)
 
+    # General Accuracy
+    metrics = test_metrics["metrics"]
+    metrics.get_tot_cases()
+    acc = metrics.compute_tot_accuracy()
+    acc = round(acc, 4)
+    acc = acc * 100
+
+    # Save general results
+    col_names = ['set', 'accuracy']
+    df_res = pd.DataFrame(columns=col_names)
+
+    # Append data
+    df_res = df_res.append(pd.DataFrame([["test", acc]],
+                                        columns=col_names), ignore_index=True)
+
+    # Save general results
+    results_path = get_path("results")
+    csv_metrics = results_path + cfg.DATASET.NAME + "_generic_acc_res.csv"
+    df_res.to_csv(csv_metrics)
+
     # General Results
-    gen_res = {}
-
-    gen_res["valid_f1score"] = train_metrics["valid_macro_f1score"]
-    gen_res["valid_prec"] = train_metrics["valid_macro_prec"]
-    gen_res["valid_rec"] = train_metrics["valid_macro_rec"]
-
-    gen_res["test_f1score"] = test_metrics["f1score"]
-    gen_res["test_prec"] = test_metrics["prec"]
-    gen_res["test_rec"] = test_metrics["rec"]
-
     gen_res = {}
 
     gen_res["valid"] = train_metrics["valid_macro_f1score"]

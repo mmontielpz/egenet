@@ -18,6 +18,47 @@ class Metrics:
         self.cm = np.zeros((self.tot_classes, self.tot_classes), dtype=int)
         self.sm = nn.Softmax(dim=0)
 
+    def get_tot_cases(self):
+        self.tot_tp = 0
+        self.tot_fp = 0
+        self.tot_tn = 0
+        self.tot_fn = 0
+
+        for class_idx in range(self.tot_classes):
+
+            # Get cases for each class
+            tp, fp, tn, fn = self.compute_class_observations(class_idx)
+            self.tot_tp += tp
+            self.tot_fp += fp
+            self.tot_tn += tn
+            self.tot_fn += fn
+
+    def compute_class_observations(self, class_id):
+        tp = 0
+        fp = 0
+        tn = 0
+        fn = 0
+
+        for actual_value, pred_value, pred_prob, in zip(self.gt_values,
+                                                        self.pred_values,
+                                                        self.prob_values):
+            if pred_prob >= 0.5:
+
+                if actual_value == pred_value and class_id == actual_value:
+                    tp += 1
+
+                elif actual_value != class_id and pred_value == class_id:
+                    fp += 1
+            else:
+
+                if actual_value == class_id and pred_value != actual_value:
+                    fn += 1
+
+                elif actual_value != class_id and pred_value == actual_value or pred_value != actual_value:
+                    tn += 1
+
+        return tp, fp, tn, fn
+
     def get_cm_cases(self):
 
         self.tp = np.diag(self.cm)
@@ -63,25 +104,6 @@ class Metrics:
 
         return prec
 
-    def compute_class_fpr(self, class_idx):
-        if self.fp[class_idx] == 0 and self.tn[class_idx] == 0:
-            return 0.0
-
-        fpr = self.fp[class_idx] / (self.fp[class_idx] + self.tn[class_idx])
-
-        if math.isnan(fpr):
-            fpr = 0.0
-
-        return fpr
-
-    def compute_class_tnr(self, class_idx):
-        return self.tn[class_idx] / (self.tn[class_idx] + self.fp[class_idx])
-
-    def compute_class_ba(self, class_idx):
-        tnr = self.compute_class_tnr(class_idx)
-        tpr = self.compute_class_rec(class_idx)
-        return (tnr + tpr) / 2
-
     def compute_class_f1score(self, class_idx):
         ppv = self.compute_class_prec(class_idx)
         tpr = self.compute_class_rec(class_idx)
@@ -99,6 +121,10 @@ class Metrics:
 
     def compute_class_accuracy(self, class_idx):
         return (self.tp[class_idx] + self.tn[class_idx]) / (self.tp[class_idx] + self.tn[class_idx] + self.fp[class_idx] + self.fn[class_idx])
+
+    def compute_tot_accuracy(self):
+        return (self.tot_tp + self.tot_tn) / \
+            (self.tot_tp + self.tot_tn + self.tot_fp + self.tot_fn)
 
     def add_samples(self, model_output, targets):
 

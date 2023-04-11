@@ -117,8 +117,7 @@ def save_train_res(cfg, train_out, logger):
     }
 
     # Save the model configuration
-    pkl_file = train_path + model_name + "x" + str(cfg.DATASET.IMAGE_SIZE) \
-        + "-cfg.pkl"
+    pkl_file = train_path + model_name + "-cfg.pkl"
     pkl(pkl_file, model_cfg, mode=True)
 
     # Saving checkpoint

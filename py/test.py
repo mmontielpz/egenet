@@ -45,10 +45,11 @@ def test(cfg, logger):
     train_path = get_path("train")
 
     # Get model name
-    model_name = cfg.DATASET.NAME.lower() + "_" + cfg.MODEL.NAME
+    model_name = cfg.DATASET.NAME.lower() + "-" + cfg.MODEL.NAME + "x" + \
+        str(cfg.DATASET.IMAGE_SIZE)
 
     # Read saved model configuration
-    saved_model_cfg = train_path + model_name + "_cfg.pkl"
+    saved_model_cfg = train_path + model_name + "-cfg.pkl"
     saved_model_cfg = pkl(saved_model_cfg, {}, mode=False)
 
     # Load model configuration

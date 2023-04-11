@@ -18,12 +18,11 @@ from torch.utils.data import DataLoader
 from albumentations.pytorch import ToTensorV2
 from balanced_loss import Loss
 
-from modules.loss import FocalLoss
 from modules.dataset import TSDataset
 from modules.metrics import Metrics
 
 from modules.utils import (
-    get_path, one_hot_batch, get_major_minor_classes,
+    get_path, get_major_minor_classes,
     count_samples, get_num_classes
 )
 
@@ -135,7 +134,6 @@ def get_specific_sample(dataset_name, class_name, data):
 
         # Get one sample from data
         img, label = get_sample(data, idx)
-
         print(f"Search for class {class_name} with id {class_id}, and found {label}")
 
         # Next sample
@@ -503,6 +501,9 @@ def one_epoch(params, mode):
             # New Focal Loss
             loss = loss_fn(y_pred, y)
 
+            # Casting to avoid NaN
+            loss = loss.double()
+
             # Backward
             loss.backward()
             optimizer.step()
@@ -570,18 +571,11 @@ def one_epoch(params, mode):
                 # Prediction
                 y_pred = model(x)
 
-                if isinstance(loss_fn, type(FocalLoss())):
+                # New Focal Loss
+                loss = loss_fn(y_pred, y)
 
-                    # Applying one-hot encoder
-                    target = one_hot_batch(y.unsqueeze(1),
-                                        num_classes=num_classes).float()
-
-                    # Compute loss
-                    loss = loss_fn(y_pred, target)
-
-                else:
-                    # Compute loss
-                    loss = loss_fn(y_pred, y)
+                # Casting to avoid NaN
+                loss = loss.double()
 
                 # Add batch samples to metrics object
                 metrics.add_samples(y_pred, y)
@@ -921,26 +915,6 @@ def compute_auc(roc_points):
     auc = sum(np.trapz(tprs, fprs)) + 1
 
     return auc
-
-
-def activation_map(feature_conv, weight_softmax, class_idx):
-
-    # Generate the class activation maps upsample to 256x256
-    size_upsample = (256, 256)
-
-    bz, nc, h, w = feature_conv.shape
-    output_act = []
-
-    for idx in class_idx:
-        activation_map = weight_softmax[idx].dot(feature_conv.reshape((nc, h*w)))
-        activation_map = activation_map.reshape(h, w)
-        activation_map = activation_map = np.min(activation_map)
-
-        activation_map = activation_map / np.max(activation_map)
-        activation_map = np.uint8(255 * activation_map)
-        # output_act.append(cv2.resize(
-
-    return activation_map
 
 
 def add_noise(img, type_noise):
