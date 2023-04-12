@@ -72,7 +72,7 @@ def read_model(cfg, logger):
     # Send model to device
     model = model.to(cfg.MODEL.DEVICE)
 
-    return model
+    return model, model_name
 
 
 def benchmark(berk_cfg):
@@ -85,7 +85,7 @@ def benchmark(berk_cfg):
     hooks = berk_cfg["hooks"]
 
     # Read model
-    model = read_model(cfg, logger)
+    model, model_name = read_model(cfg, logger)
 
     # Create stats object to obtain model performance
     perf = Performance(hooks)
@@ -101,6 +101,7 @@ def benchmark(berk_cfg):
     del model
 
     berk = {}
+    berk["model_cfg"] = model_name
     berk["batch_size"] = batch_size
     berk["img_size"] = img_size
     berk["model_name"] = cfg.MODEL.NAME
@@ -148,7 +149,6 @@ def main(args):
     # Dataset configuration
     cfg.MODEL.NAME = args.model_name
     cfg.DATASET.NAME = args.dataset_name
-    cfg.DATASET.IMAGE_SIZE = args.img_size
     cfg.DATASET.NUM_CLASSES = get_num_classes(cfg.DATASET.NAME)
 
     # Set benchmark configuration
@@ -156,7 +156,7 @@ def main(args):
         "cfg": cfg,
         "logger": _logger,
         "batch_size": 1,
-        "img_size": args.img_size,
+        "img_size": cfg.DATASET.IMAGE_SIZE,
         "hooks": hooks
     }
 
@@ -177,7 +177,7 @@ def main(args):
 
     # Save benchmark results
     results_path = get_path("results")
-    csv_metrics = results_path + cfg.MODEL.NAME + "_perf_metrics.csv"
+    csv_metrics = results_path + berk["model_cfg"] + "-perf-metrics.csv"
     res_perf.to_csv(csv_metrics)
     _logger.info('Saved benchmark results')
 
@@ -190,9 +190,6 @@ if __name__ == "__main__":
 
     parser.add_argument('--model_name', type=str, default='egenet',
                         help='Specify model name')
-
-    parser.add_argument('--img_size', type=int, default=224,
-                        help='Set the image size (example 224')
 
     args = parser.parse_args()
 

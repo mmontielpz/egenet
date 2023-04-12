@@ -91,7 +91,7 @@ def top_accs(dataset_name):
     return df_accs
 
 
-def get_inferences(eval_type, samples, dataset_name):
+def get_inferences(eval_type, samples, dataset_name, png_name):
 
     # Load dataset
     datasets = load_dataset(cfg)
@@ -113,10 +113,6 @@ def get_inferences(eval_type, samples, dataset_name):
 
     # Load weights
     model = load_ckp(ckp_cfg, mode=False)
-
-    # Create svg filename
-    res_path = get_path('results')
-    png_name = res_path + cfg.DATASET.NAME
 
     # Resize transformation
     resize_transform = transforms.Compose([
@@ -153,7 +149,7 @@ def get_inferences(eval_type, samples, dataset_name):
         sample = (img, label)
 
         # Plot classification
-        plot_classification(sample, prediction, png_name + "_" + eval_type)
+        plot_classification(sample, prediction, png_name + "-" + eval_type)
 
 
 def get_top_samples(dataset_name, num_samples=5):
@@ -267,6 +263,10 @@ def get_results(cfg, logger):
     train_path = get_path('train')
     res_path = get_path('results')
 
+    # Setting the base results name
+    results_name = res_path + cfg.DATASET.NAME + "x" + \
+        str(cfg.DATASET.IMAGE_SIZE)
+
     # Setting pickle name
     pkl_name = cfg.DATASET.NAME + "_train_losses.pkl"
     pkl_file = train_path + pkl_name
@@ -276,17 +276,17 @@ def get_results(cfg, logger):
     train_metrics = pkl(pkl_file, train_metrics, False)
 
     # Save losses
-    svg_file = res_path + cfg.DATASET.NAME + "_train_eval_losses.png"
+    svg_file = results_name + "-train-eval-losses.png"
     plot_curves(train_metrics, "loss", svg_file, debug=False)
     logger.info('Losses saved')
 
     # Save f1-scores
-    svg_file = res_path + cfg.DATASET.NAME + "_train_eval_f1scores.png"
+    svg_file = results_name + "-train-eval-f1scores.png"
     plot_curves(train_metrics, "f1score", svg_file, debug=False)
     logger.info('F1scores saved')
 
     # Reading test results
-    test_res = res_path + cfg.DATASET.NAME + "_test_res.pkl"
+    test_res = results_name + "-test-res.pkl"
     test_metrics = {}
     test_metrics = pkl(test_res, test_metrics, False)
 
@@ -316,7 +316,7 @@ def get_results(cfg, logger):
 
     # Getting confusion matrix
     test_cm = test_metrics["metrics"].cm
-    svg_file = res_path + cfg.DATASET.NAME + "_cm.png"
+    svg_file = results_name + "-cm.png"
     plot_cm(cfg.DATASET.NAME, test_cm, svg_file,
             cfg.DATASET.NUM_CLASSES, debug=False)
     logger.info('Confusion Matrix saved')
@@ -325,8 +325,7 @@ def get_results(cfg, logger):
     res_accs = top_accs(cfg.DATASET.NAME)
 
     # Save general results
-    results_path = get_path("results")
-    csv_metrics = results_path + cfg.DATASET.NAME + "_top_accs_metrics.csv"
+    csv_metrics = results_name + "-top-accs-metrics.csv"
     res_accs.to_csv(csv_metrics)
 
     # General Accuracy
@@ -345,8 +344,7 @@ def get_results(cfg, logger):
                                         columns=col_names), ignore_index=True)
 
     # Save general results
-    results_path = get_path("results")
-    csv_metrics = results_path + cfg.DATASET.NAME + "_generic_acc_res.csv"
+    csv_metrics = results_name + "-generic-acc-res.csv"
     df_res.to_csv(csv_metrics)
 
     # General Results
@@ -370,8 +368,7 @@ def get_results(cfg, logger):
         columns=col_names), ignore_index=True)
 
     # Save general results
-    results_path = get_path("results")
-    csv_metrics = results_path + cfg.DATASET.NAME + "_gen_res_metrics.csv"
+    csv_metrics = results_name + "-gen-res-metrics.csv"
     df_res.to_csv(csv_metrics)
 
     # Get major, minor results
@@ -387,8 +384,7 @@ def get_results(cfg, logger):
                               top_samples, eval_type="all")
 
     # Save evaluation results
-    results_path = get_path("results")
-    csv_metrics = results_path + cfg.DATASET.NAME + "_all_test_metrics.csv"
+    csv_metrics = results_name + "-all-test-metrics.csv"
     minor_res.to_csv(csv_metrics)
 
     # Getting macro minor results
@@ -396,8 +392,7 @@ def get_results(cfg, logger):
                               top_samples, eval_type="minor")
 
     # Save evaluation results
-    results_path = get_path("results")
-    csv_metrics = results_path + cfg.DATASET.NAME + "_minor_test_metrics.csv"
+    csv_metrics = results_name + "-minor-test-metrics.csv"
     minor_res.to_csv(csv_metrics)
 
     # Getting macro major results
@@ -405,10 +400,8 @@ def get_results(cfg, logger):
                               top_samples, eval_type="major")
 
     # Save evaluation results
-    results_path = get_path("results")
-    csv_metrics = results_path + cfg.DATASET.NAME + "_major_test_metrics.csv"
+    csv_metrics = results_name + "-major-test-metrics.csv"
     major_res.to_csv(csv_metrics)
-    # _logger.info('Adding evaluation results')
 
     plot_cfg = {
         "font.family": "sans-serif",
@@ -429,7 +422,7 @@ def get_results(cfg, logger):
     plot_config(plot_cfg)
 
     # Inference Classification
-    get_inferences("minor", top_samples, cfg.DATASET.NAME)
+    get_inferences("minor", top_samples, cfg.DATASET.NAME, results_name)
 
     plot_cfg = {
         "font.family": "sans-serif",
@@ -458,9 +451,7 @@ def get_results(cfg, logger):
     rand_samples = get_random_samples(cfg.DATASET.NAME, dataset, n_samples)
 
     # Display Batch
-    results_path = get_path("results")
-    batch_name = results_path + cfg.DATASET.NAME
-    show_batch(rand_samples, batch_name)
+    show_batch(rand_samples, results_name)
 
     """
     ### TODO: Need to check and fix
@@ -588,21 +579,6 @@ def get_results(cfg, logger):
     # plot_multiclass_auc_roc(minor_class_ids, data, thresholds,
     #                         svg_file, debug=False)
     """
-
-
-#  Py script func
-# def evaluation(args, _logger):
-#
-#     # Cleaning memory
-#     gc.collect()
-#     cuda.empty_cache()
-#
-#     # Dataset configuration
-#     cfg.DATASET.NAME = args.dataset_name
-#     cfg.DATASET.NUM_CLASSES = get_num_classes(cfg.DATASET.NAME)
-#
-#     # Getting results
-#     get_results(cfg, _logger)
 
 
 def main(args):

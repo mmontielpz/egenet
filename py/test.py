@@ -108,7 +108,8 @@ def test(cfg, logger):
 def save_test_out(cfg, test_out, logger):
 
     # Setting pickle name
-    pkl_name = cfg.DATASET.NAME + "_test_res.pkl"
+    pkl_name = cfg.DATASET.NAME + "x" + str(cfg.DATASET.IMAGE_SIZE) \
+        + "-test-res.pkl"
     res_path = get_path("results")
     pkl_file = res_path + pkl_name
 
