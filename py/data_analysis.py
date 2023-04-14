@@ -165,7 +165,7 @@ def main(args):
     _logger.info('Count samples by class')
 
     # Plot classes distribution
-    png_name = get_path('results') + dataset_name + "-class_dist"
+    png_name = get_path('results') + dataset_name + "-class-dist"
 
     # Setting plot configuration
     if dataset_name == 'lisaC':
