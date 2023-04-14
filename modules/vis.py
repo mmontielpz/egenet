@@ -2,12 +2,14 @@ import pathmagic
 
 from config import map_class
 
+import pandas as pd
 import numpy as np
 
 import scipy.stats as stats
 
 import seaborn as sns
 import matplotlib.pyplot as plt
+import matplotlib.colors as mcolors
 
 from modules.mltools import compute_class_roc
 from modules.utils import check_img, add_newline
@@ -49,6 +51,217 @@ def plot_config(plot_cfg=None):
 
     # Update rcPrams
     plt.rcParams.update(plot_cfg)
+
+
+def plot_clear():
+    plt.figure().clear()
+    plt.close()
+    plt.cla()
+    plt.clf()
+
+# def generate_custom_color_palette(num_colors, saturation=0.5,
+#                                   lightness=0.5, opacity=1.0):
+#     """
+#     Generate a custom color palette with unique colors.
+#
+#     Parameters:
+#         - num_colors (int): The number of colors required in the palette.
+#         - saturation (float): Optional. The saturation value for the colors in the range [0, 1]. Default is 0.5.
+#         - lightness (float): Optional. The lightness value for the colors in the range [0, 1]. Default is 0.5.
+#         - opacity (float): Optional. The opacity value for the colors in the range [0, 1]. Default is 1.0.
+#
+#     Returns:
+#         - palette (list): A list of unique colors.
+#     """
+#     # Generate a list of evenly spaced hue values
+#     hue_values = sns.color_palette("hls", num_colors)
+#
+#     # Convert the hue values to RGB colors
+#     rgb_colors = sns.color_palette(hue_values, num_colors)
+#
+#     # Convert RGB colors to HSV colors
+#     hsv_colors = mcolors.rgb_to_hsv(rgb_colors)
+#
+#     # Adjust saturation and lightness values
+#     hsv_colors[:, 1] = saturation
+#     hsv_colors[:, 2] = lightness
+#
+#     # Create an array of shape (num_colors, 4) to include alpha channel
+#     rgba_colors = mcolors.hsv_to_rgb(hsv_colors)
+#     rgba_colors = np.column_stack([rgba_colors, np.full(num_colors, opacity)])
+#
+#     # Convert RGB colors to hexadecimal format
+#     palette = [mcolors.rgb2hex(color) for color in rgba_colors]
+#
+#     return palette
+
+# BETTER
+# def generate_custom_color_palette(num_colors, opacity=1.0,
+#                                   base_color="#2ecc71"):
+#     """
+#     Generate a custom color palette with unique colors based on a
+#     specific base color.
+#
+#     Parameters:
+#         - num_colors (int): The number of colors required in the palette.
+#         - opacity (float): Optional. The opacity value for the colors in
+#         the range [0, 1].
+#         Default is 1.0.
+#         - base_color (str): Optional. The hexadecimal color code for the
+#         base color of the palette. Default is "#2ecc71".
+#
+#     Returns:
+#         - palette (list): A list of unique colors.
+#     """
+#     # Convert the base color to RGB color
+#     rgb_base_color = mcolors.hex2color(base_color)
+#
+#     # Convert the RGB color to HSV color
+#     hsv_base_color = mcolors.rgb_to_hsv([rgb_base_color])
+#
+#     # Extract hue, saturation, and value from the HSV color
+#     hue, saturation, value = hsv_base_color[0]
+#
+#     # Generate a list of evenly spaced hue values around the base hue value
+#     hue_values = np.linspace(hue-0.2, hue+0.2, num_colors)
+#
+#     # Convert the hue values to RGB colors
+#     hsv_colors = np.column_stack([hue_values, np.full(num_colors, saturation), np.full(num_colors, value)])
+#     rgb_colors = mcolors.hsv_to_rgb(hsv_colors)
+#
+#     # Create an array of shape (num_colors, 4) to include alpha channel
+#     rgba_colors = np.column_stack([rgb_colors, np.full(num_colors, opacity)])
+#
+#     # Convert RGB colors to hexadecimal format
+#     palette = [mcolors.rgb2hex(color) for color in rgba_colors]
+#
+#     return palette
+
+
+# def generate_custom_color_palette(num_colors, opacity=1.0, base_color="#2ecc71"):
+#     """
+#     Generate a custom color palette with unique colors based on a
+#     specific base color.
+#
+#     Parameters:
+#         - num_colors (int): The number of colors required in the palette.
+#         - opacity (float): Optional. The opacity value for the colors in
+#         the range [0, 1].
+#         Default is 1.0.
+#         - base_color (str): Optional. The hexadecimal color code for the
+#         base color of the palette. Default is "#2ecc71".
+#
+#     Returns:
+#         - palette (list): A list of unique colors.
+#     """
+#     # Convert the base color to RGB color
+#     rgb_base_color = mcolors.hex2color(base_color)
+#
+#     # Convert the RGB color to HSV color
+#     hsv_base_color = mcolors.rgb_to_hsv([rgb_base_color])
+#
+#     # Extract hue, saturation, and value from the HSV color
+#     hue, saturation, value = hsv_base_color[0]
+#
+#     # Reduce the brightness or lightness by multiplying the value by a factor
+#     # less than 1
+#     # Change this value to adjust the brightness
+#     brightness_factor = 0.5
+#     value *= brightness_factor
+#
+#     # Generate a list of evenly spaced hue values around the base hue value
+#     hue_values = np.linspace(hue - 0.2, hue + 0.2, num_colors)
+#
+#     # Convert the hue values to RGB colors
+#     hsv_colors = np.column_stack([hue_values, np.full(num_colors, saturation), np.full(num_colors, value)])
+#     rgb_colors = mcolors.hsv_to_rgb(hsv_colors)
+#
+#     # Create an array of shape (num_colors, 4) to include alpha channel
+#     rgba_colors = np.column_stack([rgb_colors, np.full(num_colors, opacity)])
+#
+#     # Convert RGB colors to hexadecimal format
+#     palette = [mcolors.rgb2hex(color) for color in rgba_colors]
+#
+#     return palette
+
+
+# def generate_custom_color_palette(num_colors, opacity=1.0, base_color="#2ecc71"):
+#     """
+#     Generate a custom color palette with unique colors based on a
+#     specific base color.
+#
+#     Parameters:
+#         - num_colors (int): The number of colors required in the palette.
+#         - opacity (float): Optional. The opacity value for the colors in
+#         the range [0, 1]. Default is 1.0.
+#         - base_color (str): Optional. The hexadecimal color code for the
+#         base color of the palette. Default is "#2ecc71".
+#
+#     Returns:
+#         - palette (list): A list of unique colors.
+#     """
+#
+#     # Convert the base color to RGB color
+#     rgb_base_color = mcolors.hex2color(base_color)
+#
+#     # Extract the HSV values from the base color
+#     hsv_base_color = mcolors.rgb_to_hsv([rgb_base_color])
+#     hue, saturation, value = hsv_base_color[0]
+#
+#     # Calculate the step size for changing saturation and value
+#     saturation_step = 1 / (num_colors - 1)
+#     value_step = 1 / (num_colors - 1)
+#
+#     # Generate a list of colors based on modified saturation and value
+#     hsv_colors = [(hue, saturation + i * saturation_step, value + i * value_step) for i in range(num_colors)]
+#     # Scale saturation and value to 0-1 range
+#     hsv_colors = [(h, s, v) if s <= 1 else (h, 1, v) for h, s, v in hsv_colors]
+#     hsv_colors = [(h, s, v) if v <= 1 else (h, s, 1) for h, s, v in hsv_colors]
+#     rgb_colors = mcolors.hsv_to_rgb(hsv_colors)
+#
+#     # Create an array of shape (num_colors, 4) to include alpha channel
+#     rgba_colors = np.column_stack([rgb_colors, np.full(num_colors, opacity)])
+#
+#     # Convert RGB colors to hexadecimal format
+#     palette = [mcolors.rgb2hex(color) for color in rgba_colors]
+#
+#     return palette
+
+
+def generate_custom_color_palette(target_color, num_colors, opacity=1.0):
+    """
+    Generate a custom color palette with unique colors based on a single
+    target color.
+
+    Parameters:
+        - target_color (str): The hexadecimal color code for the target color.
+        - num_colors (int): The number of colors required in the palette.
+        - opacity (float): Optional. The opacity value for the colors in
+        the range [0, 1]. Default is 1.0.
+
+    Returns:
+        - palette (list): A list of unique colors.
+    """
+
+    # Convert the target color to RGB color
+    rgb_target_color = mcolors.hex2color(target_color)
+
+    # Convert RGB color to HSV
+    hsv_target_color = mcolors.rgb_to_hsv(rgb_target_color)
+
+    # Generate a range of hues based on the target color
+    hues = np.linspace(hsv_target_color[0], hsv_target_color[0] + 1.0, num_colors, endpoint=False) % 1.0
+
+    # Convert HSV colors to RGB
+    rgb_colors = mcolors.hsv_to_rgb(np.column_stack([hues, np.full(num_colors, hsv_target_color[1]), np.full(num_colors, hsv_target_color[2])]))
+
+    # Create an array of shape (num_colors, 4) to include alpha channel
+    rgba_colors = np.column_stack([rgb_colors, np.full(num_colors, opacity)])
+
+    # Convert RGB colors to hexadecimal format
+    palette = [mcolors.rgb2hex(color) for color in rgba_colors]
+
+    return palette
 
 
 def show_noise(orig_img, noise_img, label=None, ax=None):
@@ -101,6 +314,38 @@ def show_batch(samples, fig_name=None, ax=None):
         plt.show()
 
     plt.close()
+
+
+def plot_class_distribution(class_samples, base_color, fig_name):
+    """
+    Plots and visualizes the class distribution of the number of samples.
+
+    Parameters:
+    ----------
+    class_samples: dictionary-like with each class
+    as key and its count values
+    labels : list, optional
+        List of class labels, if provided, will be used as x-axis labels in
+        the plot. Default is None.
+
+    Returns:
+    -------
+    None
+    """
+
+    # Generating custom color pallete for the bars
+    palette = generate_custom_color_palette(base_color, len(class_samples),
+                                            opacity=1.0)
+    # print(palette)
+
+    # Plot the class distribution
+    plt.bar(class_samples.keys(), class_samples.values(), color=palette)
+    plt.xlabel('Class Labels')
+    plt.ylabel('Number of Samples')
+    plt.title('Class Distribution')
+
+    plt.draw()
+    plt.savefig(fig_name + ".png", format='png', dpi=300)
 
 
 def plot_class_dist(dataset_name, class_samples, bar_w=0.75, fig_name=None):
@@ -384,38 +629,38 @@ def plot_cm(dataset_name, cm, fig_name, num_classes, debug=True):
     plt.close()
 
 
-def plot_class_auc_roc(tprs, fprs, auc, fig_name, debug=True):
+def plot_class_auc_roc(roc_points, auc, fig_name):
 
-    plt.plot(tprs, fprs, marker='*', color='darkorange',
-             lw=2, clip_on=False)
+    # Getting the tprs and fprs
+    fprs = [roc_point[0] for roc_point in roc_points]
+    tprs = [roc_point[1] for roc_point in roc_points]
 
+    plt.plot(fprs, tprs, linestyle="--", marker='o', markersize=4,
+             color='blue', lw=2, clip_on=False, label=None, alpha=1)
     plt.plot([0, 1], [0, 1], color='navy', linestyle='--', label=None)
     plt.xlim([-0.05, 1.05])
     plt.ylim([-0.05, 1.05])
+    plt.fill_between(fprs, tprs, alpha=0.2, lw=2, color='darkblue')
 
     plt.xlabel('False Positive Rate')
     plt.ylabel('True Positive Rate')
-    plt.title('AUROC curve, AUC=%.4f' % auc)
+    plt.title('AUC-ROC curve, AUC=%.4f' % auc)
 
-    if fig_name:
-        plt.savefig(fig_name, format='png', dpi=300)
-
-    if debug:
-        plt.show()
-
-    plt.close()
+    plt.draw()
+    plt.savefig(fig_name + ".png", format='png', dpi=300)
 
 
-def plot_multiclass_auc_roc(class_ids, data, thresholds,
-                            fig_name, debug=True):
+def plot_multiclass_auc_roc(classes, data, thresholds, fig_name):
 
     colors = ["#f39c12", "#d35400", "#c0392b", "#16a085", "#27ae60"]
     markers = ["o", "*", "+", "x", "."]
+    opacity = 1
+    # opacity = 0.175
+    # opacity = 0.2
 
-    for i in range(len(class_ids)):
+    for i, class_id in enumerate(classes):
 
-        # Getting class id and marker
-        class_id = class_ids[i]
+        # Getting marker
         marker_shape = markers[i]
         marker_color = colors[i]
 
@@ -424,39 +669,45 @@ def plot_multiclass_auc_roc(class_ids, data, thresholds,
                                             data["pred"],
                                             data["prob"],
                                             thresholds)
-        fprs = []
-        tprs = []
 
-        for roc_point in roc_points:
-            fpr, tpr = roc_point
-            fprs.append(fpr)
-            tprs.append(tpr)
+        # Create pivot
+        pivot = pd.DataFrame(roc_points, columns=["x", "y"])
+        pivot["thresholds"] = thresholds
 
         legend_ = str(class_id) + " vs Rest (AUC=%0.4f)" % (auc)
+
         plt.plot(
-            fprs,
-            tprs,
+            pivot.x,
+            pivot.y,
             marker=marker_shape,
             markersize=4,
             color=marker_color,
             clip_on=False,
-            label=legend_
+            label=legend_,
+            alpha=opacity,
         )
+
+        # Changing alpha value in order to visualize other results
+        opacity -= 0.1
+
+    # Main diagonal
     plt.plot([0, 1], [0, 1], color='navy', linestyle='--', label=None)
+
+    # Setting limits and labels
     plt.xlim([-0.05, 1.05])
     plt.ylim([-0.05, 1.05])
+
     plt.xlabel('False Positive Rate')
     plt.ylabel('True Positive Rate')
+
+    # Create handlers
     handles, labels = plt.gca().get_legend_handles_labels()
     by_label = dict(zip(labels, handles))
     plt.legend(by_label.values(), by_label.keys(), loc="lower right")
 
-    if fig_name:
-        plt.savefig(fig_name, format='png', dpi=300)
-
-    if debug:
-        plt.show()
-
+    # Drawing and saving
+    plt.draw()
+    plt.savefig(fig_name + ".png", format='png', dpi=300)
     plt.close()
 
 

@@ -4,6 +4,7 @@ from config import map_class
 
 import math
 import torch
+import shutil
 import random
 import torch.nn as nn
 import torch.nn.functional as F
@@ -13,7 +14,9 @@ import numpy as np
 import pandas as pd
 import albumentations as A
 
+from os import path
 from tqdm import tqdm
+
 from torch.utils.data import DataLoader
 from albumentations.pytorch import ToTensorV2
 from balanced_loss import Loss
@@ -173,6 +176,33 @@ def inv_norm(tensor):
 
 def crop_img(img, x1, x2, y1, y2):
     return img[y1:y2, x1:x2]
+
+
+def save_ckp(state, is_best, ckp_path, best_model_path):
+    """
+    Save the state of the model into a checkpoint file
+    Args:
+        state: the checkpoint we want to save.
+        is_best: is this the best checkpoint; min validation loss.
+        ckp_path: path to save checkpoint.
+        best_model_path: path to save best model
+    """
+
+    # If is a best model
+    if is_best:
+
+        # Validate if the checkpoint file exists
+        if path.exists(ckp_path):
+
+            # Copy that checkpoint file to best path given
+            shutil.copy(ckp_path, best_model_path)
+
+        else:
+            # Save checkpoint data to the path given
+            torch.save(state, best_model_path)
+    else:
+        # Save checkpoint data to the path given
+        torch.save(state, ckp_path)
 
 
 def load_dataset(cfg):
@@ -631,6 +661,8 @@ def one_epoch(params, mode):
 
 
 def training(params):
+    # Gettign model path
+    model_path = params["model_path"]
 
     cols = ['epoch', 'epoch time', 'step execution time',
             'train loss', 'valid loss']
@@ -642,7 +674,7 @@ def training(params):
 
     # Create csv file
     csv_name = dataset_name + "_global_losses.csv"
-    csv_file = params["model_path"] + csv_name
+    csv_file = model_path + csv_name
 
     # Write csv file
     df.to_csv(csv_file, index=False)
@@ -660,6 +692,12 @@ def training(params):
 
     train_f1scores = []
     valid_f1scores = []
+
+    early_stopping_iter = 20
+    early_stopping_counter = 0
+
+    valid_loss = 0.0
+    best_valid_loss = np.inf
 
     # Getting total steps
     steps = len(train_loader)
@@ -712,11 +750,9 @@ def training(params):
 
         # Adding losses
         train_losses.append(train_loss)
-        # train_f1score = round(train_f1score, 4)
         train_f1scores.append(train_f1score)
 
         valid_losses.append(valid_loss)
-        # valid_f1score = round(valid_f1score, 4)
         valid_f1scores.append(valid_f1score)
 
         # Create new df and add data
@@ -727,11 +763,40 @@ def training(params):
         # Write to csv file
         df.to_csv(csv_file, mode='a', header=False, index=False)
 
-        # Check if valid_loss is NaN
-        if math.isnan(valid_loss):
-            print(f"Valid Loss contains NaN value: {valid_loss}")
+        # Create checkpoint
+        checkpoint = {
+            'state_dict': model.state_dict(),
+        }
+
+        # Set checkpoint name
+        ckp_model = model_path + "cpk-epoch-" + str(epoch) + ".pt"
+        best_model = model_path + "best-model.pt"
+
+        # Save the model for the best validation loss
+        if valid_loss < best_valid_loss:
+            print('[+] Saving new best model')
+
+            # Save checkpoint as best model
+            save_ckp(checkpoint, True, ckp_model, best_model)
+
+            # Update best valid loss
+            best_valid_loss = valid_loss
+
         else:
-            print(f'|Epoch {epoch} | Valid loss {math.ceil(valid_loss * 10000) / 10000} | Macro F1-Score: {valid_f1score}\n')
+            early_stopping_counter += 1
+
+        # Check early stopping
+        if early_stopping_counter > early_stopping_iter \
+                or math.isnan(valid_loss) or math.isinf(valid_loss) \
+                or math.isnan(train_loss) \
+                or math.isinf(train_loss):
+            print(f'[INFO] Early stopping at epoch {epoch}')
+            break
+        else:
+            pass
+
+        print(f'|Epoch {epoch} | Valid loss {math.ceil(valid_loss * 10000) / 10000} | Macro F1-Score: {valid_f1score}\n')
+        print(f'[INFO] Early stopping counter {early_stopping_counter}')
 
     dict_losses = {}
     dict_losses["train_losses"] = train_losses
@@ -822,7 +887,16 @@ def compute_observation(obs, class_id, gt, pred, prob, th):
     return obs
 
 
-def compute_class_observations(class_id, gt, preds, prob_preds, threshold):
+def compute_class_observations(class_id, gt, preds,
+                               prob_preds, threshold, debug=False):
+
+    if debug:
+
+        col_names = ["class id", "gt", "pred", "prob", "th",
+                     "tp", "fp", "tn", "fn"]
+
+        df_metrics = pd.DataFrame(columns=col_names)
+
     tp = 0
     fp = 0
     tn = 0
@@ -845,7 +919,18 @@ def compute_class_observations(class_id, gt, preds, prob_preds, threshold):
             elif actual_value != class_id and pred_value == actual_value or pred_value != actual_value:
                 tn += 1
 
-    return tp, fp, tn, fn
+        if debug:
+
+            # Append data metrics
+            df_metrics = df_metrics.append(
+                pd.DataFrame([[class_id, actual_value, pred_value, pred_prob,
+                               threshold, tp, fp, tn, fn]],
+                             columns=col_names), ignore_index=True)
+
+    if debug:
+        return tp, fp, tn, fn, df_metrics
+    else:
+        return tp, fp, tn, fn
 
 
 def compute_tpr(tp, fn):
@@ -865,7 +950,7 @@ def compute_fpr(fp, tn):
     if fp == 0 and tn == 0:
         return 0
 
-    fpr = fp / (tn + fp)
+    fpr = fp / (fp + tn)
     fpr = round(fpr, 4)
 
     if math.isnan(fpr):
@@ -874,28 +959,58 @@ def compute_fpr(fp, tn):
     return fpr
 
 
-def compute_class_roc(class_id, gt, preds, probs_preds, partitions=100):
+def compute_class_roc(dataset_name, class_id, gt, preds,
+                      probs_preds, thresholds, debug=False):
 
-    # Create threshold vector
-    th_vec = np.arange(0.0, 1.05, 0.05)
+    if debug:
 
-    # For each threshold get the tpr and fpr
+        # Getting class name
+        class_name = map_class(dataset_name, "id", class_id)
+
+        col_names = ["class", "threshold",
+                     "tp", "fp", "tn", "fn", "tpr", "fpr"]
+
+        df_metrics = pd.DataFrame(columns=col_names)
+
     roc_points = []
 
-    for th in th_vec:
+    for th in thresholds:
 
-        # Computing observations
-        tp, fp, tn, fn = compute_class_observations(class_id, gt,
-                                                    preds, probs_preds, th)
-
-        # Getting true positive rate and false positive rate
+        # Computing Observations
+        tp, fp, tn, fn, debug_metrics = compute_class_observations(class_id,
+                                                                   gt, preds,
+                                                                   probs_preds,
+                                                                   th, True)
+        # Computing TPRs and FPRs
         tpr = compute_tpr(tp, fn)
         fpr = compute_fpr(fp, tn)
 
-        # Adding roc points
+        if debug:
+            # Append data metrics
+            df_metrics = df_metrics.append(
+                pd.DataFrame([[class_name, th, tp, fp, tn, fn, tpr, fpr]],
+                             columns=col_names), ignore_index=True)
+
         roc_points.append([fpr, tpr])
 
-    return roc_points
+    if debug:
+        print()
+        print("[DEBUG] Observations")
+        print(debug_metrics)
+        print()
+
+    # Computing auc
+    auc = compute_auc(roc_points)
+
+    # Adding sentinel points
+    roc_points.insert(0, [0, 0])
+    roc_points.append([1, 1])
+    # print(roc_points)
+
+    if debug:
+        return roc_points, auc, df_metrics
+    else:
+        return roc_points, auc
 
 
 def compute_auc(roc_points):

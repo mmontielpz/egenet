@@ -10,13 +10,8 @@ import argparse
 
 import pandas as pd
 
-from modules.utils import (
-    _init_logger, get_path, count_samples
-)
-
-from modules.vis import (
-    plot_config, plot_class_dist
-)
+from modules.utils import _init_logger, get_path, count_samples
+from modules.vis import plot_config, plot_clear, plot_class_distribution
 
 # Ignore noqa pep8
 assert pathmagic
@@ -147,51 +142,6 @@ def save_data_info(dataset_name, data):
     test_info.to_csv(csv_file, index=False)
 
 
-def data_analyst(args):
-
-    # Read data
-    dataset_name = args.dataset_name
-    data = read_data(dataset_name)
-
-    # Get and save data info
-    save_data_info(dataset_name, data)
-
-    # Get samples by class
-    class_samples = count_samples(dataset_name, data["dataset"])
-
-    # Plot classes distribution
-    fig_name = get_path('results') + dataset_name + "_class_dist.png"
-
-    # Setting plot configuration
-    if dataset_name == 'lisaC':
-        fig_size = [8, 18]
-
-    elif dataset_name == 'gtsrb':
-        fig_size = [8, 34]
-
-    else:
-        raise ValueError(f"The {dataset_name} datasetname doesn't exists")
-
-    plot_cfg = {
-        "font.family": "sans-serif",
-        "font.weight": "normal",
-        "axes.labelweight": "normal",
-        "lines.markersize": 2,
-        "axes.labelsize": 12,
-        "xtick.labelsize": 12,
-        "ytick.labelsize": 12,
-        "legend.fontsize": 12,
-        "legend.title_fontsize": 12,
-        "text.usetex": True,
-        "figure.figsize": fig_size,
-        "figure.dpi": 300,
-    }
-
-    plot_config(plot_cfg)
-
-    plot_class_dist(dataset_name, class_samples, 0.75, fig_name)
-
-
 def main(args):
 
     # Cleaning screen
@@ -205,7 +155,7 @@ def main(args):
     # Read data
     dataset_name = args.dataset_name
     data = read_data(dataset_name)
-    _logger.info('Dataset readed')
+    _logger.info('Dataset read')
 
     # Get and save data info
     save_data_info(dataset_name, data)
@@ -215,17 +165,19 @@ def main(args):
     _logger.info('Count samples by class')
 
     # Plot classes distribution
-    fig_name = get_path('results') + dataset_name + "_class_dist.png"
+    png_name = get_path('results') + dataset_name + "-class_dist"
 
     # Setting plot configuration
     if dataset_name == 'lisaC':
         fig_size = [8, 18]
+        base_color = "#0652DD"
 
     elif dataset_name == 'gtsrb':
         fig_size = [8, 34]
+        base_color = "#EA2027"
 
     else:
-        raise ValueError(f"The {dataset_name} datasetname doesn't exists")
+        raise ValueError(f"The {dataset_name} dataset name doesn't exists")
 
     plot_cfg = {
         "font.family": "sans-serif",
@@ -244,7 +196,8 @@ def main(args):
 
     plot_config(plot_cfg)
 
-    plot_class_dist(dataset_name, class_samples, 0.75, fig_name)
+    plot_class_distribution(class_samples, base_color, png_name)
+    plot_clear()
     _logger.info('Plotting class distribution')
 
 

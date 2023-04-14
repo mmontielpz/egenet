@@ -1,15 +1,15 @@
 import math
 import torch.nn as nn
+
+import pandas as pd
 import numpy as np
 
 
 class Metrics:
 
     def __init__(self, class_names):
-        self.tot_classes = len(class_names)
 
-        self.pred_class_values = list([] for i in range(self.tot_classes))
-        self.prob_class_values = list([] for i in range(self.tot_classes))
+        self.tot_classes = len(class_names)
 
         self.gt_values = []
         self.pred_values = []
@@ -17,6 +17,26 @@ class Metrics:
 
         self.cm = np.zeros((self.tot_classes, self.tot_classes), dtype=int)
         self.sm = nn.Softmax(dim=0)
+
+        self.thresholds = np.arange(0.0, 1.05, 0.05)
+
+    def compute_class_roc(self, class_idx, debug=False):
+
+        for th in self.thresholds:
+
+            # Compute class observations
+            tp, fp, tn, fn = self.compute_class_observations(class_idx,
+                                                             th)
+
+            if debug:
+                print()
+                print("[DEBUG] Class Observations")
+                print(f'[DEBUG] TH: {th}')
+                print(f'[DEBUG] TP: {tp}')
+                print(f'[DEBUG] FP: {fp}')
+                print(f'[DEBUG] TN: {tn}')
+                print(f'[DEBUG] FN: {fn}')
+                print()
 
     def get_tot_cases(self):
         self.tot_tp = 0
@@ -33,7 +53,110 @@ class Metrics:
             self.tot_tn += tn
             self.tot_fn += fn
 
-    def compute_class_observations(self, class_id):
+    """
+    def compute_multiclass_observations(self, threshold):
+
+        # Apply threshold to prediction probabilities
+        y_pred = (self.prob_values > threshold).astype(int)
+
+        # Reshape y_pred_probs to have shape (n_samples, num_classes)
+        # y_pred_probs = self.prob_values.reshape(self.gt_values.shape[0], -1)
+
+        # Compute TP, FP, TN, FN for each class
+        tp = np.sum((self.gt_values == 1) & (y_pred == 1), axis=0)
+        fp = np.sum((self.gt_values == 0) & (y_pred == 1), axis=0)
+        tn = np.sum((self.gt_values == 0) & (y_pred == 0), axis=0)
+        fn = np.sum((self.gt_values == 1) & (y_pred == 0), axis=0)
+
+        return tp, fp, tn, fn
+
+    def compute_multiclass_observations(self):
+
+        # Convert to np arrays
+        gt_values = np.asarray(self.gt_values)
+        prob_values = np.asarray(self.prob_values)
+
+        # Initialize arrays to store class observations
+        tp = np.zeros((self.tot_classes, len(self.thresholds)))
+        fp = np.zeros((self.tot_classes, len(self.thresholds)))
+        tn = np.zeros((self.tot_classes, len(self.thresholds)))
+        fn = np.zeros((self.tot_classes, len(self.thresholds)))
+
+        # Iterate over threshold values
+        for i, threshold in enumerate(self.thresholds):
+
+            # Reshape probs to have shape (n_samples, num_classes)
+            y_pred_probs = prob_values.reshape(gt_values.shape[0],
+                                                    -1)
+            # y_pred_probs = y_pred_probs.reshape(y_true.shape[0], -1)
+
+            # Apply thresholding to predicted class probabilities
+            y_pred_thresholded = (y_pred_probs >= threshold).astype(int)
+
+            # Compute class observations for each class
+            for c in range(self.tot_classes):
+
+                tp[c, i] = np.sum((self.gt_values == c) & (y_pred_thresholded[:, c] == 1))
+                fp[c, i] = np.sum((self.gt_values != c) & (y_pred_thresholded[:, c] == 1))
+                tn[c, i] = np.sum((self.gt_values != c) & (y_pred_thresholded[:, c] == 0))
+                fn[c, i] = np.sum((self.gt_values == c) & (y_pred_thresholded[:, c] == 0))
+
+        return tp, fp, tn, fn
+    """
+
+    # TODO: template
+    def compute_multiclass_observations(self):
+        gt_values = np.asarray(self.gt_values)
+
+        col_names = ["class id", "th", "tp", "fp", "tn", "fn"]
+        df_obvs = pd.DataFrame(columns=col_names)
+
+        for threshold in self.thresholds:
+
+            # Apply threshold to prediction probabilities and get class labels
+            y_pred = (self.prob_values > threshold).argmax(axis=1)
+
+            for c in range(self.tot_classes):
+
+                # Compute TP, FP, TN, FN for class c
+                tp = np.sum((gt_values == c) & (y_pred == c))
+                fp = np.sum((gt_values != c) & (y_pred == c))
+                tn = np.sum((gt_values != c) & (y_pred != c))
+                fn = np.sum((gt_values == c) & (y_pred != c))
+
+                df_obvs = df_obvs.append(
+                    pd.DataFrame([[c, threshold, tp, fp, tn, fn]],
+                                 columns=col_names), ignore_index=True)
+
+                # observations[f'threshold_{threshold}_class_{c}'] = {'TP': tp, 'FP': fp, 'TN': tn, 'FN': fn}
+
+        return df_obvs
+
+    """
+    def compute_multiclass_observations(self, class_id):
+        gt_values = np.asarray(self.gt_values)
+
+        col_names = ["th", "tp", "fp", "tn", "fn"]
+        df_obvs = pd.DataFrame(columns=col_names)
+
+        for threshold in self.thresholds:
+
+            # Apply threshold to prediction probabilities and get class labels
+            y_pred = (self.prob_values > threshold).argmax(axis=1)
+
+            # Compute TP, FP, TN, FN for class c
+            tp = np.sum((gt_values == class_id) & (y_pred == class_id))
+            fp = np.sum((gt_values != class_id) & (y_pred == class_id))
+            tn = np.sum((gt_values != class_id) & (y_pred != class_id))
+            fn = np.sum((gt_values == class_id) & (y_pred != class_id))
+
+            df_obvs = df_obvs.append(
+                pd.DataFrame([[threshold, tp, fp, tn, fn]],
+                             columns=col_names), ignore_index=True)
+        return df_obvs
+    """
+
+    def compute_class_observations(self, class_id, th=0.5):
         tp = 0
         fp = 0
         tn = 0
@@ -42,19 +165,17 @@ class Metrics:
         for actual_value, pred_value, pred_prob, in zip(self.gt_values,
                                                         self.pred_values,
                                                         self.prob_values):
-            if pred_prob >= 0.5:
+            # if actual_value == pred_value and class_id == actual_value:
+            if actual_value == pred_value and class_id == actual_value and pred_prob >= th:
+                tp += 1
 
-                if actual_value == pred_value and class_id == actual_value:
-                    tp += 1
+            elif actual_value != class_id and pred_value == class_id or pred_prob < th:
+                fp += 1
 
-                elif actual_value != class_id and pred_value == class_id:
-                    fp += 1
-            else:
+            elif actual_value == class_id and pred_value != actual_value and pred_prob >= th:
+                fn += 1
 
-                if actual_value == class_id and pred_value != actual_value:
-                    fn += 1
-
-                elif actual_value != class_id and pred_value == actual_value or pred_value != actual_value:
+            elif actual_value != class_id and pred_value == actual_value or pred_value != actual_value:
                     tn += 1
 
         return tp, fp, tn, fn
@@ -150,6 +271,7 @@ class Metrics:
 
         # Get top prediction of output model
         probs = self.sm(model_out)
-        y_prob, y_pred = probs.topk(1)
 
-        return y_prob.item(), y_pred.item()
+        _, y_pred = probs.topk(1)
+
+        return probs.cpu().numpy(), y_pred

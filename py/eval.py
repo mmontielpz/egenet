@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 import torch.cuda as cuda
 
-from config import cfg
+from config import cfg, map_class
 
 from modules.model import build_model
 
@@ -27,15 +27,14 @@ from modules.utils import (
 )
 
 from modules.mltools import (
-    predict, inv_norm, load_dataset, load_dataloaders,
-    load_ckp, topk_samples, compute_observation, compute_topn_accuracy,
-    compute_class_observations, compute_class_roc,
-    compute_auc, compute_tpr, compute_fpr, get_random_samples
+    predict, inv_norm, load_dataset, load_dataloaders, load_ckp,
+    topk_samples, compute_class_roc, compute_topn_accuracy,
+    get_random_samples
 )
 
 from modules.vis import (
-    plot_config, plot_curves, plot_cm, plot_multiclass_auc_roc,
-    plot_class_auc_roc, plot_classification, show_batch
+    plot_config, plot_curves, plot_cm, plot_class_auc_roc,
+    plot_classification, show_batch, plot_clear
 )
 
 # Ignore noqa pep8
@@ -150,6 +149,7 @@ def get_inferences(eval_type, samples, dataset_name, png_name):
 
         # Plot classification
         plot_classification(sample, prediction, png_name + "-" + eval_type)
+        plot_clear()
 
 
 def get_top_samples(dataset_name, num_samples=5):
@@ -278,11 +278,13 @@ def get_results(cfg, logger):
     # Save losses
     svg_file = results_name + "-train-eval-losses.png"
     plot_curves(train_metrics, "loss", svg_file, debug=False)
+    plot_clear()
     logger.info('Losses saved')
 
     # Save f1-scores
     svg_file = results_name + "-train-eval-f1scores.png"
     plot_curves(train_metrics, "f1score", svg_file, debug=False)
+    plot_clear()
     logger.info('F1scores saved')
 
     # Reading test results
@@ -319,6 +321,7 @@ def get_results(cfg, logger):
     svg_file = results_name + "-cm.png"
     plot_cm(cfg.DATASET.NAME, test_cm, svg_file,
             cfg.DATASET.NUM_CLASSES, debug=False)
+    plot_clear()
     logger.info('Confusion Matrix saved')
 
     # Getting Top-1/5 accuracy
@@ -327,7 +330,9 @@ def get_results(cfg, logger):
     # Save general results
     csv_metrics = results_name + "-top-accs-metrics.csv"
     res_accs.to_csv(csv_metrics)
+    logger.info('Top accuracies saved')
 
+    """
     # General Accuracy
     metrics = test_metrics["metrics"]
     metrics.get_tot_cases()
@@ -346,6 +351,8 @@ def get_results(cfg, logger):
     # Save general results
     csv_metrics = results_name + "-generic-acc-res.csv"
     df_res.to_csv(csv_metrics)
+    logger.info('General accuracy saved')
+    """
 
     # General Results
     gen_res = {}
@@ -370,9 +377,10 @@ def get_results(cfg, logger):
     # Save general results
     csv_metrics = results_name + "-gen-res-metrics.csv"
     df_res.to_csv(csv_metrics)
+    logger.info('Generic results saved')
 
     # Get major, minor results
-    top_samples = get_top_samples(cfg.DATASET.NAME)
+    top_samples = get_top_samples(cfg.DATASET.NAME, num_samples=4)
 
     # Adding all class samples
     num_classes = get_num_classes(cfg.DATASET.NAME)
@@ -386,6 +394,7 @@ def get_results(cfg, logger):
     # Save evaluation results
     csv_metrics = results_name + "-all-test-metrics.csv"
     minor_res.to_csv(csv_metrics)
+    logger.info('All metrics saved')
 
     # Getting macro minor results
     minor_res = get_macro_res(test_metrics["metrics"],
@@ -394,6 +403,7 @@ def get_results(cfg, logger):
     # Save evaluation results
     csv_metrics = results_name + "-minor-test-metrics.csv"
     minor_res.to_csv(csv_metrics)
+    logger.info('Minor metrics saved')
 
     # Getting macro major results
     major_res = get_macro_res(test_metrics["metrics"],
@@ -402,6 +412,7 @@ def get_results(cfg, logger):
     # Save evaluation results
     csv_metrics = results_name + "-major-test-metrics.csv"
     major_res.to_csv(csv_metrics)
+    logger.info('Major metrics saved')
 
     plot_cfg = {
         "font.family": "sans-serif",
@@ -423,6 +434,7 @@ def get_results(cfg, logger):
 
     # Inference Classification
     get_inferences("minor", top_samples, cfg.DATASET.NAME, results_name)
+    logger.info('Minor inferences saved')
 
     plot_cfg = {
         "font.family": "sans-serif",
@@ -452,132 +464,116 @@ def get_results(cfg, logger):
 
     # Display Batch
     show_batch(rand_samples, results_name)
-
-    """
-    ### TODO: Need to check and fix
+    plot_clear()
+    logger.info('Show batch saved')
 
     # Get top 5 majority and minority class samples
-    minor_samples, major_samples = topk_samples(cfg)
+    minor_samples, major_samples = topk_samples(cfg, topk=4)
 
     # Get minor and major class ids
-    minor_class_ids = list(minor_samples.keys())
-    # major_class_ids = list(major_samples.keys())
+    minor_classes = list(minor_samples.keys())
+    print(minor_classes)
 
-    # TODO: Debugging
-    test_metrics.get_cm_cases()
+    # Metrics tests
+    # metrics.compute_class_roc(minor_classes[1], True)
+    metrics = test_metrics["metrics"]
+    # obvs = metrics.compute_multiclass_observations(minor_classes[1])
+    obvs = metrics.compute_multiclass_observations()
+    print(obvs.loc[obvs["class id"] == 1])
 
-    gt_classes = []
-    pred_classes = []
-    prob_classes = []
+    """
+    # Getting the minor class (class id 19)
+    minor_class = minor_classes[1]
 
-    # For each class get gts, preds and probs
-    for class_id in minor_class_ids:
+    # Getting the total observations of the minor class (tp, fp, tn, fn)
+    print()
+    print("[DEBUG] Class Observations")
+    print(f'[DEBUG] TP: {tp}')
+    print(f'[DEBUG] FP: {fp}')
+    print(f'[DEBUG] TN: {tn}')
+    print(f'[DEBUG] FN: {fn}')
+    print()
 
-        # Get indices for class
-        idxs = list(np.where(np.array(test_metrics.gt_values) == class_id)[0])
+    tot_tp = tp[minor_class, :]
+    tot_fp = fp[minor_class, :]
+    tot_tn = tn[minor_class, :]
+    tot_fn = fn[minor_class, :]
 
-        # Getting gt, pred and prob of specific class
-        gt_class_values = [test_metrics.gt_values[idx] for idx in idxs]
-        pred_class_values = [test_metrics.pred_values[idx] for idx in idxs]
-        prob_class_values = [test_metrics.prob_values[idx] for idx in idxs]
+    print()
+    print("[DEBUG] Minor Class Observations")
+    print(f'[DEBUG] TP: {tot_tp}')
+    print(f'[DEBUG] FP: {tot_fp}')
+    print(f'[DEBUG] TN: {tot_tn}')
+    print(f'[DEBUG] FN: {tot_fn}')
+    print()
 
-        # Get idxs
-        gt_classes += gt_class_values
-        pred_classes += pred_class_values
-        prob_classes += prob_class_values
 
-    # Select random minor class
-    minor_class_idx = random.randint(0, 4)
-    minor_class_id = minor_class_ids[minor_class_idx]
+    # Setting data
+    thresholds = np.arange(0.0, 1.05, 0.05)
 
-    print(f'minor class id: {minor_class_id}')
-
-    ### TODO: debugging with dummy data
-
-    # Creating dummy data
-    gts = random.choices([0, 1], k=10)
-    preds = random.choices([0, 1], k=10)
-    probs = [random.uniform(0, 1) for _ in range(10)]
-    th_vec = np.arange(0.0, 1.05, 0.05)
-
-    col_names = ['gt', 'pred', 'prob', 'th',
-                 'tp', 'fp', 'tn', 'fn',
-                 'tpr', 'fpr']
-
-    df = pd.DataFrame(columns=col_names)
-
-    obs = {
-        "tp": 0,
-        "fp": 0,
-        "tn": 0,
-        "fn": 0,
-        "tpr": 0,
-        "fpr": 0
+    data = {
+        "gt": metrics.gt_values,
+        "pred": metrics.pred_values,
+        "prob": metrics.prob_values,
     }
 
-    # Computing roc points
-    roc_points = []
-    for th in th_vec:
+    plot_cfg = {
+        "font.family": "sans-serif",
+        "font.weight": "normal",
+        "axes.labelweight": "normal",
+        "lines.markersize": 2,
+        "axes.labelsize": 12,
+        "xtick.labelsize": 12,
+        "ytick.labelsize": 12,
+        "legend.fontsize": 12,
+        "legend.title_fontsize": 12,
+        "text.usetex": False,
+        "figure.figsize": [12, 12],
+        "figure.dpi": 300,
+    }
 
-        for gt, pred, prob in zip(gts, preds, probs):
+    plot_config(plot_cfg)
 
-            # Compute observations
-            obs = compute_observation(obs, 1, gt, pred, prob, th)
 
-            # Getting true positive rate and false positive rate
-            tpr = compute_tpr(obs["tp"], obs["fn"])
-            fpr = compute_fpr(obs["fp"], obs["tn"])
+     compute_class_roc(self, class_idx, debug=False):
 
-            obs["tpr"] = tpr
-            obs["fpr"] = fpr
+    for minor_class in minor_classes:
 
-            # Save data info
-            data = [gt, pred, prob, th,
-                    obs["tp"], obs["fp"], obs["fn"], obs["tn"],
-                    obs["tpr"], obs["fpr"]]
+        # Computing the roc points and auc value
+        roc_points, auc, debug_metrics = compute_class_roc(cfg.DATASET.NAME,
+                                                           minor_class,
+                                                           data["gt"],
+                                                           data["pred"],
+                                                           data["prob"],
+                                                           thresholds,
+                                                           True)
 
-            # print(data)
+        # Getting class name
+        class_name = map_class(cfg.DATASET.NAME, "id", minor_class)
 
-            # Append data
-            # df = pd.DataFrame([data], columns=col_names)
-            df = df.append(pd.DataFrame([data], columns=col_names),
-                           ignore_index=True)
+        # Fixed class names
+        class_name = class_name.replace(" ", "")
+        class_name = class_name.replace("/", "")
 
-            # Adding roc points
-            roc_points.append([fpr, tpr])
+        print()
+        print(f'[DEBUG] TOTAL METRICS CLASS: {class_name}')
+        print(f'{debug_metrics}')
+        print()
 
-    print(df)
+        print()
+        print("[DEBUG] ROC POINTS")
+        print(f'[DEBUG] Class Name: {class_name}')
+        print(f'[DEBUG] {roc_points}')
+        print()
 
-    # gt_classes = [1 if i == minor_class_id else 0 for i in gt_classes]
-    # pred_classes = [1 if i == minor_class_id else 0 for i in pred_classes]
+        # Create figure name
+        png_name = results_name + "-" + class_name + "-minor-auc-roc"
 
-    # Getting roc points
-    roc_points = compute_class_roc(minor_class_id, gt_classes,
-                                   pred_classes, prob_classes)
+        # Plotting Individual Minority AUC-ROC Class curve
+        plot_class_auc_roc(roc_points, auc, png_name)
+        plot_clear()
+        logger.info('Minority Class AUC-ROC curve saved')
 
-    # Getting auc
-    auc = compute_auc(roc_points)
-
-    roc_points = np.asarray(roc_points)
-
-    fprs = roc_points[:, 1]
-    tprs = roc_points[:, 0]
-
-    # Getting tprs and fprs
-    # svg_file = res_path + cfg.DATASET.NAME + "_minor_multiclass_auroc.png"
-    svg_file = res_path + cfg.DATASET.NAME + "_minor_class_" + \
-        str(minor_class_id) + "_auroc.png"
-
-    plot_class_auc_roc(tprs, fprs, auc, svg_file, debug=False)
-
-    # data = {}
-    # data["gt"] = test_metrics.gt_values
-    # data["pred"] = test_metrics.pred_values
-    # data["prob"] = test_metrics.prob_values
-
-    # svg_file = res_path + cfg.DATASET.NAME + "_minor_multiclass_auroc.png"
-    # plot_multiclass_auc_roc(minor_class_ids, data, thresholds,
-    #                         svg_file, debug=False)
     """
 
 
