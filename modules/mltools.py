@@ -3,15 +3,17 @@ import pathmagic
 from config import map_class
 
 import math
+import time
 import torch
 import shutil
 import random
+import numpy as np
+import pandas as pd
+
 import torch.nn as nn
 import torch.nn.functional as F
 import torch.cuda as cuda
 import torch.optim as optim
-import numpy as np
-import pandas as pd
 import albumentations as A
 
 from os import path
@@ -53,6 +55,41 @@ class Transforms:
 
     def __call__(self, image, *args, **kwags):
         return self.transforms(image=np.array(image))
+
+
+def compute_throughput(model, dataloader):
+    """
+    Measures training throughput in samples per second (sps).
+
+    Args:
+        model (torch.nn.Module): PyTorch model.
+        dataloader (torch.utils.data.DataLoader): PyTorch DataLoader for training data.
+
+    Returns:
+        float: Training throughput in samples per second (sps).
+    """
+
+    # Switch to evaluation mode to disable dropout, etc.
+    model.eval()
+    model.to("cuda")
+
+    num_samples = 0
+    start_time = time.time()
+
+    loop = tqdm(dataloader, leave=True, desc="Measuring Training Throughput")
+
+    with torch.no_grad():
+
+        for batch_idx, (inputs, targets) in enumerate(loop):
+            inputs, targets = inputs.to("cuda"), targets.to("cuda")
+            _ = model(inputs)
+            num_samples += len(inputs)
+
+    end_time = time.time()
+    total_time = end_time - start_time
+    throughput = num_samples / total_time
+
+    return throughput
 
 
 def get_sample(data, idx, show=True):
@@ -661,10 +698,11 @@ def one_epoch(params, mode):
 
 
 def training(params):
-    # Gettign model path
+
+    # Getting model path
     model_path = params["model_path"]
 
-    cols = ['epoch', 'epoch time', 'step execution time',
+    cols = ['epoch', 'epoch time', 'step execution time', 'throughput',
             'train loss', 'valid loss']
 
     df = pd.DataFrame(columns=cols)
@@ -698,6 +736,9 @@ def training(params):
 
     valid_loss = 0.0
     best_valid_loss = np.inf
+
+    # Getting the total samples of the train data loader
+    tot_samples = len(train_loader.dataset)
 
     # Getting total steps
     steps = len(train_loader)
@@ -733,9 +774,13 @@ def training(params):
         # Calculate total time per epoch
         step_time = epoch_time / steps
 
+        # Calculate the training throughput
+        throughput = tot_samples / epoch_time
+
         # Rounding with four precision
         epoch_time = round(epoch_time, 4)
         step_time = round(step_time, 4)
+        throughput = round(throughput, 4)
 
         # Getting valid losses
         model.eval()
@@ -754,14 +799,6 @@ def training(params):
 
         valid_losses.append(valid_loss)
         valid_f1scores.append(valid_f1score)
-
-        # Create new df and add data
-        df = pd.DataFrame([[epoch, epoch_time, step_time,
-                           train_loss, valid_loss]],
-                          columns=cols)
-
-        # Write to csv file
-        df.to_csv(csv_file, mode='a', header=False, index=False)
 
         # Create checkpoint
         checkpoint = {
@@ -795,7 +832,16 @@ def training(params):
         else:
             pass
 
+        # Create new df and add data
+        df = pd.DataFrame([[epoch, epoch_time, step_time, throughput,
+                            train_loss, valid_loss]],
+                          columns=cols)
+
+        # Write to csv file
+        df.to_csv(csv_file, mode='a', header=False, index=False)
+
         print(f'|Epoch {epoch} | Valid loss {math.ceil(valid_loss * 10000) / 10000} | Macro F1-Score: {valid_f1score}\n')
+        print(f'[INFO] Training throughput: {throughput} samples/s')
         print(f'[INFO] Early stopping counter {early_stopping_counter}')
 
     dict_losses = {}

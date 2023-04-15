@@ -274,4 +274,7 @@ class Metrics:
 
         _, y_pred = probs.topk(1)
 
-        return probs.cpu().numpy(), y_pred
+        if probs.requires_grad:
+            return probs.detach().numpy, y_pred
+        else:
+            return probs.cpu().numpy(), y_pred
