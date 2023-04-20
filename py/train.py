@@ -67,8 +67,7 @@ def train(cfg, logger):
     params = {}
 
     # Getting model name
-    model_name = cfg.DATASET.NAME.lower() + "-" + cfg.MODEL.NAME + \
-        "x" + str(cfg.DATASET.IMAGE_SIZE)
+    model_name = cfg.MODEL.NAME + "x" + str(cfg.DATASET.IMAGE_SIZE)
 
     params["model_name"] = model_name
     params["dataset_name"] = cfg.DATASET.NAME

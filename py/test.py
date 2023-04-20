@@ -159,7 +159,7 @@ def main(args):
     cfg.DATASET.SAMPLES_PER_CLASS = get_samples_per_class(args.dataset_name)
 
     # Model configuration
-    cfg.MODEL.NAME = args.model_name
+    cfg.MODEL.NAME = "egenet"
 
     # Training
     test_out = test(cfg, _logger)
@@ -175,8 +175,6 @@ if __name__ == "__main__":
 
     parser.add_argument('--dataset_name', type=str, default='lisaC',
                         help='Specify dataset name')
-    parser.add_argument('--model_name', type=str, default='egenet',
-                        help='Specify model name')
 
     args = parser.parse_args()
 

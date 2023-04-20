@@ -3,7 +3,6 @@ import pathmagic
 from config import map_class
 
 import math
-import time
 import torch
 import shutil
 import random
@@ -11,7 +10,6 @@ import numpy as np
 import pandas as pd
 
 import torch.nn as nn
-import torch.nn.functional as F
 import torch.cuda as cuda
 import torch.optim as optim
 import albumentations as A
@@ -31,10 +29,6 @@ from modules.utils import (
     count_samples, get_num_classes
 )
 
-from modules.aug import (
-    add_shadow, add_darken, add_brighten,
-    add_snow, add_rain
-)
 
 assert pathmagic
 
@@ -48,48 +42,10 @@ class Transforms:
 
         ops.append(ToTensorV2())
 
-        # if augs:
-        #     augs = [
-
         self.transforms = A.Compose(ops)
 
     def __call__(self, image, *args, **kwags):
         return self.transforms(image=np.array(image))
-
-
-def compute_throughput(model, dataloader):
-    """
-    Measures training throughput in samples per second (sps).
-
-    Args:
-        model (torch.nn.Module): PyTorch model.
-        dataloader (torch.utils.data.DataLoader): PyTorch DataLoader for training data.
-
-    Returns:
-        float: Training throughput in samples per second (sps).
-    """
-
-    # Switch to evaluation mode to disable dropout, etc.
-    model.eval()
-    model.to("cuda")
-
-    num_samples = 0
-    start_time = time.time()
-
-    loop = tqdm(dataloader, leave=True, desc="Measuring Training Throughput")
-
-    with torch.no_grad():
-
-        for batch_idx, (inputs, targets) in enumerate(loop):
-            inputs, targets = inputs.to("cuda"), targets.to("cuda")
-            _ = model(inputs)
-            num_samples += len(inputs)
-
-    end_time = time.time()
-    total_time = end_time - start_time
-    throughput = num_samples / total_time
-
-    return throughput
 
 
 def get_sample(data, idx, show=True):
@@ -538,7 +494,6 @@ def one_epoch(params, mode):
 
     # Get classes names
     class_names = list(model.class_id_to_name.values())
-    # class_num = len(class_names)
 
     # Metrics lists
     class_f1scores = []
@@ -874,241 +829,3 @@ def testing(params):
     print(f'| Test Loss {math.ceil(loss * 10000) / 10000}| Macro F1-Score {f1score}\n')
 
     return epoch_metrics
-
-
-def model_probs(model_outputs):
-
-    # Get probabilities
-    probs = F.softmax(model_outputs, dim=0)
-
-    return probs
-
-
-def predict(img, model, topk=5):
-
-    # Set model on eval mode
-    model.eval()
-
-    # Unsqueeze to create 4D tensor (add batch size = 1)
-    img = img.unsqueeze(0)
-
-    # Send data and model to device
-    img = img.to("cuda")
-    model = model.to("cuda")
-
-    # Get probabilities
-    sm = torch.nn.Softmax(dim=1)
-    pred = model.forward(img)
-    probs = sm(pred)
-
-    # Get top K probabilities
-    top_probs, top_labels = probs.topk(topk)
-
-    # Get top labels
-    top_labels = list(top_labels[0].cpu().numpy())
-
-    # Get top classes
-    top_classes = [model.class_id_to_name[label] for label in top_labels]
-
-    return top_probs, top_labels, top_classes
-
-
-def compute_observation(obs, class_id, gt, pred, prob, th):
-
-    if prob >= th:
-
-        if gt == pred and class_id == gt:
-            obs["tp"] += 1
-
-        elif gt != class_id and pred == class_id:
-            obs["fp"] += 1
-
-        else:
-
-            if gt == class_id and pred != gt:
-                obs["fn"] += 1
-
-            elif gt != class_id and pred == gt or pred != gt:
-                obs["tn"] += 1
-
-    return obs
-
-
-def compute_class_observations(class_id, gt, preds,
-                               prob_preds, threshold, debug=False):
-
-    if debug:
-
-        col_names = ["class id", "gt", "pred", "prob", "th",
-                     "tp", "fp", "tn", "fn"]
-
-        df_metrics = pd.DataFrame(columns=col_names)
-
-    tp = 0
-    fp = 0
-    tn = 0
-    fn = 0
-
-    for actual_value, pred_value, pred_prob, in zip(gt, preds, prob_preds):
-
-        if pred_prob >= threshold:
-
-            if actual_value == pred_value and class_id == actual_value:
-                tp += 1
-
-            elif actual_value != class_id and pred_value == class_id:
-                fp += 1
-        else:
-
-            if actual_value == class_id and pred_value != actual_value:
-                fn += 1
-
-            elif actual_value != class_id and pred_value == actual_value or pred_value != actual_value:
-                tn += 1
-
-        if debug:
-
-            # Append data metrics
-            df_metrics = df_metrics.append(
-                pd.DataFrame([[class_id, actual_value, pred_value, pred_prob,
-                               threshold, tp, fp, tn, fn]],
-                             columns=col_names), ignore_index=True)
-
-    if debug:
-        return tp, fp, tn, fn, df_metrics
-    else:
-        return tp, fp, tn, fn
-
-
-def compute_tpr(tp, fn):
-    if tp == 0 and fn == 0:
-        return 0
-
-    tpr = tp / (tp + fn)
-    tpr = round(tpr, 4)
-
-    if math.isnan(tpr):
-        return 0
-
-    return tpr
-
-
-def compute_fpr(fp, tn):
-    if fp == 0 and tn == 0:
-        return 0
-
-    fpr = fp / (fp + tn)
-    fpr = round(fpr, 4)
-
-    if math.isnan(fpr):
-        return 0
-
-    return fpr
-
-
-def compute_class_roc(dataset_name, class_id, gt, preds,
-                      probs_preds, thresholds, debug=False):
-
-    if debug:
-
-        # Getting class name
-        class_name = map_class(dataset_name, "id", class_id)
-
-        col_names = ["class", "threshold",
-                     "tp", "fp", "tn", "fn", "tpr", "fpr"]
-
-        df_metrics = pd.DataFrame(columns=col_names)
-
-    roc_points = []
-
-    for th in thresholds:
-
-        # Computing Observations
-        tp, fp, tn, fn, debug_metrics = compute_class_observations(class_id,
-                                                                   gt, preds,
-                                                                   probs_preds,
-                                                                   th, True)
-        # Computing TPRs and FPRs
-        tpr = compute_tpr(tp, fn)
-        fpr = compute_fpr(fp, tn)
-
-        if debug:
-            # Append data metrics
-            df_metrics = df_metrics.append(
-                pd.DataFrame([[class_name, th, tp, fp, tn, fn, tpr, fpr]],
-                             columns=col_names), ignore_index=True)
-
-        roc_points.append([fpr, tpr])
-
-    if debug:
-        print()
-        print("[DEBUG] Observations")
-        print(debug_metrics)
-        print()
-
-    # Computing auc
-    auc = compute_auc(roc_points)
-
-    # Adding sentinel points
-    roc_points.insert(0, [0, 0])
-    roc_points.append([1, 1])
-    # print(roc_points)
-
-    if debug:
-        return roc_points, auc, df_metrics
-    else:
-        return roc_points, auc
-
-
-def compute_auc(roc_points):
-
-    fprs = []
-    tprs = []
-
-    for i in range(len(roc_points)-1):
-        point1 = roc_points[i]
-        point2 = roc_points[i+1]
-
-        tprs.append([point1[0], point2[0]])
-        fprs.append([point1[1], point2[1]])
-
-    # We use Trapezoidal rule to calculate the area under the curve and
-    # approximating the integral
-    auc = sum(np.trapz(tprs, fprs)) + 1
-
-    return auc
-
-
-def add_noise(img, type_noise):
-
-    # Adding shadow noise
-    if type_noise.lower() == "shadow":
-        n_shadows = 8
-        img = add_shadow(img, n_shadows)
-
-    elif type_noise.lower() == "dark":
-        img = add_darken(img)
-
-    elif type_noise.lower() == "bright":
-        img = add_brighten(img)
-
-    elif type_noise.lower() == "snow":
-        img = add_snow(img)
-
-    elif type_noise.lower() == "rain":
-        img = add_rain(img)
-
-    else:
-        raise ValueError(f"{type_noise} doesn't exists")
-
-    # Cast to float32
-    img = img.astype(np.float32)
-
-    # Validate min and max values of im
-    if img.max() > 1.0:
-        img[img > 1.0] = 1.0
-
-    elif img.min() < 0.0:
-        img[img < 0.0] = 0.0
-
-    return img

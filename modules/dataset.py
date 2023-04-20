@@ -76,7 +76,8 @@ class TSDataset(Dataset):
             class_id = map_class(self.dataset_name, "name", idx)
 
             # Get all class samples by class id
-            class_samples = self.annotations.loc[self.annotations["label"] == class_id]
+            class_samples = \
+                self.annotations.loc[self.annotations["label"] == class_id]
 
             # Shuffling class samples
             class_samples = class_samples.sample(frac=1)

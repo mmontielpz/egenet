@@ -6,6 +6,7 @@ import pathmagic
 
 import os
 import gc
+import sys
 import torch
 import logging
 import argparse
@@ -268,12 +269,25 @@ def get_results(cfg, logger):
         str(cfg.DATASET.IMAGE_SIZE)
 
     # Setting pickle name
-    pkl_name = cfg.DATASET.NAME + "_train_losses.pkl"
+    pkl_name = cfg.DATASET.NAME + "x" + str(cfg.DATASET.IMAGE_SIZE) \
+        + "-train-losses.pkl"
     pkl_file = train_path + pkl_name
 
     # Get losses to a dictionary
     train_metrics = {}
     train_metrics = pkl(pkl_file, train_metrics, False)
+
+    # Training performance
+    pkl_name = cfg.DATASET.NAME + "-" + cfg.MODEL.NAME + "x" + \
+        str(cfg.DATASET.IMAGE_SIZE) + "-global-losses.pkl"
+    pkl_file = train_path + pkl_name
+
+    # Get losses to a dictionary
+    train_perf_metrics = {}
+    train_perf_metrics = pkl(pkl_file, train_perf_metrics, False)
+
+    print(train_perf_metrics)
+    sys.exit()
 
     # Save losses
     svg_file = results_name + "-train-eval-losses.png"
@@ -467,19 +481,20 @@ def get_results(cfg, logger):
     plot_clear()
     logger.info('Show batch saved')
 
+
     # Get top 5 majority and minority class samples
-    minor_samples, major_samples = topk_samples(cfg, topk=4)
+    # minor_samples, major_samples = topk_samples(cfg, topk=4)
 
-    # Get minor and major class ids
-    minor_classes = list(minor_samples.keys())
-    print(minor_classes)
+    # # Get minor and major class ids
+    # minor_classes = list(minor_samples.keys())
+    # print(minor_classes)
 
-    # Metrics tests
-    # metrics.compute_class_roc(minor_classes[1], True)
-    metrics = test_metrics["metrics"]
-    # obvs = metrics.compute_multiclass_observations(minor_classes[1])
-    obvs = metrics.compute_multiclass_observations()
-    print(obvs.loc[obvs["class id"] == 1])
+    # # Metrics tests
+    # # metrics.compute_class_roc(minor_classes[1], True)
+    # metrics = test_metrics["metrics"]
+    # # obvs = metrics.compute_multiclass_observations(minor_classes[1])
+    # obvs = metrics.compute_multiclass_observations()
+    # print(obvs.loc[obvs["class id"] == 1])
 
     """
     # Getting the minor class (class id 19)
@@ -603,7 +618,7 @@ def main(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
 
-    parser.add_argument('--dataset_name', type=str, default='lisaC',
+    parser.add_argument('--dataset_name', type=str, default='gtsrb',
                         help='Specify dataset name')
 
     args = parser.parse_args()

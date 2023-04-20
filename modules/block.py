@@ -128,22 +128,3 @@ class LWTBlock(nn.Module):
             x = op(x)
 
         return x
-
-
-# Tests
-
-# Testing Efficient Convolution Operation
-# x = torch.randn((1, 3, 224, 224))
-# x = x.to("cuda")
-# effconv = EffConv(3, 6)
-# effconv = effconv.to("cuda")
-# print(effconv(x).shape)
-
-
-# Testing Light Weight Block
-# x = torch.rand((1, 3, 224, 224))
-# x = x.to("cuda")
-# lwtblock = LWTBlock(224, 3, 6, 2, 2)
-# lwtblock = lwtblock.to("cuda")
-# print(lwtblock(x))
-# print(lwtblock(x).shape)

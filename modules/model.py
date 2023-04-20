@@ -130,36 +130,3 @@ class EGENet(nn.Module):
                 x = layer(x)
 
         return x
-
-
-# Test Model
-
-# import torch
-# from config import cfg
-#
-# # Data configuration
-# # cfg.DATASET.IMAGE_SIZE = 320
-# cfg.DATASET.IMAGE_SIZE = 256
-# cfg.DATASET.BATCH_SIZE = 1
-#
-# # Build model
-# model = NCA(cfg)
-#
-# # Send model to device
-# modle = model.to("cuda")
-#
-# # Creating dummy data
-# dummy_x = torch.rand(size=(cfg.DATASET.BATCH_SIZE, 3,
-#                            cfg.DATASET.IMAGE_SIZE, cfg.DATASET.IMAGE_SIZE))
-#
-# # Send data to device
-# dummy_x = dummy_x.to("cuda")
-#
-# # Set model in inference mode
-# model.eval()
-#
-# # Inference
-# output = model(dummy_x)
-#
-# print(output.shape)
-# print(output)
