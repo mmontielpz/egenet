@@ -709,9 +709,10 @@ def training(params):
 
     # Getting dataset name
     dataset_name = params["dataset_name"]
+    model_name = params["model_name"]
 
     # Create csv file
-    csv_name = dataset_name + "_global_losses.csv"
+    csv_name = dataset_name + model_name + "-global-losses.csv"
     csv_file = model_path + csv_name
 
     # Write csv file

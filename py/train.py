@@ -66,6 +66,11 @@ def train(cfg, logger):
     # Setting train parameters
     params = {}
 
+    # Getting model name
+    model_name = cfg.DATASET.NAME.lower() + "-" + cfg.MODEL.NAME + \
+        "x" + str(cfg.DATASET.IMAGE_SIZE)
+
+    params["model_name"] = model_name
     params["dataset_name"] = cfg.DATASET.NAME
     params["num_classes"] = cfg.DATASET.NUM_CLASSES
     params["model_path"] = train_path
@@ -125,7 +130,8 @@ def save_train_res(cfg, train_out, logger):
     logger.info('Model saved')
 
     # Saving losses
-    pkl_file = train_path + cfg.DATASET.NAME + "_train_losses.pkl"
+    pkl_file = train_path + cfg.DATASET.NAME + "x" + \
+        str(cfg.DATASET.IMAGE_SIZE) + "-train-losses.pkl"
     pkl(pkl_file, dict_losses, mode=True)
     logger.info('Losses saved')
 
@@ -179,7 +185,7 @@ def main(args):
     cfg.SOLVER.EPOCHS = args.num_epochs
 
     # Model configuration
-    cfg.MODEL.NAME = args.model_name
+    cfg.MODEL.NAME = "egenet"
 
     # Training
     train_out = train(cfg, _logger)
@@ -193,12 +199,10 @@ def main(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
 
-    parser.add_argument('--dataset_name', type=str, default='lisaC',
+    parser.add_argument('--dataset_name', type=str, default='gtsrb',
                         help='Specify dataset name')
     parser.add_argument('--num_epochs', type=int, default=25,
                         help='Set the number of epochs')
-    parser.add_argument('--model_name', type=str, default='egenet',
-                        help='Specify model name')
 
     args = parser.parse_args()
 
