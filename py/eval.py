@@ -7,6 +7,7 @@ import pathmagic
 import os
 import gc
 import sys
+import math
 import torch
 import logging
 import argparse
@@ -24,13 +25,13 @@ import torchvision.transforms as transforms
 
 from modules.utils import (
     pkl, _init_logger, get_path, get_num_classes,
-    count_samples, get_major_minor_classes
+    count_samples, get_major_minor_classes,
+    compute_avg
 )
 
 from modules.mltools import (
     predict, inv_norm, load_dataset, load_dataloaders, load_ckp,
-    topk_samples, compute_class_roc, compute_topn_accuracy,
-    get_random_samples
+    topk_samples, compute_topn_accuracy, get_random_samples
 )
 
 from modules.vis import (
@@ -265,11 +266,11 @@ def get_results(cfg, logger):
     res_path = get_path('results')
 
     # Setting the base results name
-    results_name = res_path + cfg.DATASET.NAME + "x" + \
+    results_name = res_path + cfg.DATASET.NAME.lower() + "x" + \
         str(cfg.DATASET.IMAGE_SIZE)
 
     # Setting pickle name
-    pkl_name = cfg.DATASET.NAME + "x" + str(cfg.DATASET.IMAGE_SIZE) \
+    pkl_name = cfg.DATASET.NAME.lower() + "x" + str(cfg.DATASET.IMAGE_SIZE) \
         + "-train-losses.pkl"
     pkl_file = train_path + pkl_name
 
@@ -278,16 +279,49 @@ def get_results(cfg, logger):
     train_metrics = pkl(pkl_file, train_metrics, False)
 
     # Training performance
-    pkl_name = cfg.DATASET.NAME + "-" + cfg.MODEL.NAME + "x" + \
-        str(cfg.DATASET.IMAGE_SIZE) + "-global-losses.pkl"
-    pkl_file = train_path + pkl_name
+    csv_name = cfg.DATASET.NAME.lower() + "-" + cfg.MODEL.NAME + "x" + \
+        str(cfg.DATASET.IMAGE_SIZE) + "-global-losses.csv"
+    csv_file = train_path + csv_name
 
-    # Get losses to a dictionary
-    train_perf_metrics = {}
-    train_perf_metrics = pkl(pkl_file, train_perf_metrics, False)
+    df_train_perf = pd.read_csv(csv_file, sep=",", engine="python")
 
-    print(train_perf_metrics)
-    sys.exit()
+    # Compute training performance
+    epochs = df_train_perf.iloc[-1]['epoch']
+    epoch_time = df_train_perf['epoch time'].tolist()
+    step_time = df_train_perf['step execution time'].tolist()
+    throughput = df_train_perf['throughput'].tolist()
+
+    # Compute avg of the all variables
+    epoch_time = compute_avg(epoch_time)
+    step_time = compute_avg(step_time)
+    throughput = compute_avg(throughput)
+
+    # Estimate the total training time
+    epoch_time /= 1000
+    train_time = epoch_time * epochs
+    train_time /= 60
+
+    # Rounding
+    epoch_time = math.ceil(epoch_time)
+    step_time = math.ceil(step_time)
+    throughput = math.ceil(throughput)
+    train_time = round(train_time, 2)
+
+    # Save general results
+    data = {
+        'epoch_time (sec)': epoch_time,
+        'step_time (ms)': step_time,
+        'throughput (samples/sec)': throughput,
+        'train time (min)': train_time,
+    }
+
+    idx = ['row1']
+
+    df_train_perf = pd.DataFrame(data, index=idx)
+    csv_metrics = results_name + "-train-perf-metrics.csv"
+
+    df_train_perf.to_csv(csv_metrics)
+    logger.info('Train performance metrics saved')
 
     # Save losses
     svg_file = results_name + "-train-eval-losses.png"

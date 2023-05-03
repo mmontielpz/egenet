@@ -123,10 +123,16 @@ class EGENet(nn.Module):
     def forward(self, x):
 
         for layer in self.model:
+            # print()
+            # print(f'[DEBUG] Input Tensor Shape: {x.shape}')
+            # print(f'[DEBUG] Layer: {layer}')
 
             if isinstance(layer, nn.Linear):
                 x = layer(x.flatten(1))
             else:
                 x = layer(x)
+
+            # print(f'[DEBUG] Output Tensor Shape: {x.shape}')
+            # print()
 
         return x

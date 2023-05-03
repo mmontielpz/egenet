@@ -129,7 +129,7 @@ def save_train_res(cfg, train_out, logger):
     logger.info('Model saved')
 
     # Saving losses
-    pkl_file = train_path + cfg.DATASET.NAME + "x" + \
+    pkl_file = train_path + cfg.DATASET.NAME.lower() + "x" + \
         str(cfg.DATASET.IMAGE_SIZE) + "-train-losses.pkl"
     pkl(pkl_file, dict_losses, mode=True)
     logger.info('Losses saved')

@@ -2,6 +2,7 @@ import pathmagic
 
 from config import map_class
 
+import sys
 import math
 import torch
 import shutil
@@ -667,7 +668,7 @@ def training(params):
     model_name = params["model_name"]
 
     # Create csv file
-    csv_name = dataset_name + model_name + "-global-losses.csv"
+    csv_name = dataset_name.lower() + "-" + model_name + "-global-losses.csv"
     csv_file = model_path + csv_name
 
     # Write csv file
@@ -727,16 +728,19 @@ def training(params):
         # Calculate total time per epoch
         epoch_time = start_train.elapsed_time(end_train)
 
-        # Calculate total time per epoch
-        step_time = epoch_time / steps
+        # Calculate total time per epoch (secs)
+        step_time = (epoch_time / 1000) / steps
 
-        # Calculate the training throughput
-        throughput = tot_samples / epoch_time
+        # Calculate the training throughput (secs)
+        throughput = tot_samples / step_time
+
+        # Calculate total time per epoch (ms)
+        step_time *= 1000
 
         # Rounding with four precision
         epoch_time = round(epoch_time, 4)
         step_time = round(step_time, 4)
-        throughput = round(throughput, 4)
+        throughput = math.ceil(throughput)
 
         # Getting valid losses
         model.eval()
@@ -758,12 +762,13 @@ def training(params):
 
         # Create checkpoint
         checkpoint = {
-            'state_dict': model.state_dict(),
+            'model_state_dict': model.state_dict(),
+            'class_id_to_name': model.class_id_to_name
         }
 
         # Set checkpoint name
-        ckp_model = model_path + "cpk-epoch-" + str(epoch) + ".pt"
-        best_model = model_path + "best-model.pt"
+        ckp_model = model_path + "cpk-epoch-" + str(epoch) + ".pth"
+        best_model = model_path + "best-model.pth"
 
         # Save the model for the best validation loss
         if valid_loss < best_valid_loss:
@@ -829,3 +834,32 @@ def testing(params):
     print(f'| Test Loss {math.ceil(loss * 10000) / 10000}| Macro F1-Score {f1score}\n')
 
     return epoch_metrics
+
+
+def predict(img, model, topk=5):
+
+    # Set model on eval mode
+    model.eval()
+
+    # Unsqueeze to create 4D tensor (add batch size = 1)
+    img = img.unsqueeze(0)
+
+    # Send data and model to device
+    img = img.to("cuda")
+    model = model.to("cuda")
+
+    # Get probabilities
+    sm = torch.nn.Softmax(dim=1)
+    pred = model.forward(img)
+    probs = sm(pred)
+
+    # Get top K probabilities
+    top_probs, top_labels = probs.topk(topk)
+
+    # Get top labels
+    top_labels = list(top_labels[0].cpu().numpy())
+
+    # Get top classes
+    top_classes = [model.class_id_to_name[label] for label in top_labels]
+
+    return top_probs, top_labels, top_classes

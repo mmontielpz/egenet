@@ -12,23 +12,13 @@ from tqdm import tqdm
 from decimal import Decimal, getcontext
 import torchvision.transforms as transforms
 
+from modules.utils import compute_avg
 from modules.dataset import TSDataset
 
 assert pathmagic
 
 # Precision of 4
 getcontext().prec = 4
-
-
-def compute_avg(list_values):
-
-    # Convert list to np array
-    np_array = np.array(list_values)
-
-    # Compute avg
-    avg_val = float(round(np.mean(np_array), 2))
-
-    return avg_val
 
 
 class Performance:

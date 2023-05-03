@@ -7,7 +7,7 @@ import seaborn as sns
 import matplotlib.pyplot as plt
 import matplotlib.colors as mcolors
 
-from modules.mltools import compute_class_roc
+# from modules.mltools import compute_class_roc
 from modules.utils import check_img, add_newline
 
 assert pathmagic

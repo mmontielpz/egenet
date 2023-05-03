@@ -76,6 +76,12 @@ def get_arch_cfg(img_size, last_fmap_out, min_fts,
         # Add block to dictionary
         arch.append([feature_map, min_fts, exp_ratio, stride, in_ch, out_ch])
 
+        # tot_arch.append([feature_map,
+        #                  in_ch,
+        #                  exp_ratio,
+
+        #                  min_fts, exp_ratio, stride, in_ch, out_ch])
+
         # Update new in channels/ input features
         in_ch = out_ch
 
@@ -93,8 +99,8 @@ _C.DATASET = CN()
 _C.DATASET.NAME = "gtsrb"
 # _C.DATASET.IMAGE_SIZE = 28
 # _C.DATASET.IMAGE_SIZE = 112
-_C.DATASET.IMAGE_SIZE = 224
-# _C.DATASET.IMAGE_SIZE = 448
+# _C.DATASET.IMAGE_SIZE = 224
+_C.DATASET.IMAGE_SIZE = 448
 _C.DATASET.NUM_CLASSES = 43
 _C.DATASET.SAMPLES_PER_CLASS = 0
 _C.DATASET.BATCH_SIZE = 32
@@ -132,4 +138,5 @@ _C.SOLVER.LOSS_FN = "cross"
 _C.SOLVER.OPTIMIZER = "adam"
 _C.SOLVER.EPOCHS = 10
 _C.SOLVER.WD = 5e-1
-_C.SOLVER.LR = 1e-6
+# _C.SOLVER.LR = 1e-6
+_C.SOLVER.LR = 1e-4

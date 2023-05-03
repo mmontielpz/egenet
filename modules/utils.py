@@ -18,6 +18,15 @@ from sklearn.model_selection import train_test_split
 assert pathmagic
 
 
+def compute_avg(list_values):
+
+    # Convert list to np array
+    np_array = np.array(list_values)
+
+    # Compute avg
+    return float(np.mean(np_array))
+
+
 def get_samples_per_class(dataset_name, train=True):
 
     if not dataset_name.lower() == 'gtsrb' and not dataset_name.lower() == 'lisac' \

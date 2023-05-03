@@ -108,7 +108,7 @@ def test(cfg, logger):
 def save_test_out(cfg, test_out, logger):
 
     # Setting pickle name
-    pkl_name = cfg.DATASET.NAME + "x" + str(cfg.DATASET.IMAGE_SIZE) \
+    pkl_name = cfg.DATASET.NAME.lower() + "x" + str(cfg.DATASET.IMAGE_SIZE) \
         + "-test-res.pkl"
     res_path = get_path("results")
     pkl_file = res_path + pkl_name
@@ -173,7 +173,7 @@ def main(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
 
-    parser.add_argument('--dataset_name', type=str, default='lisaC',
+    parser.add_argument('--dataset_name', type=str, default='gtsrb',
                         help='Specify dataset name')
 
     args = parser.parse_args()
