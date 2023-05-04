@@ -3,7 +3,6 @@ import pathmagic
 import gc
 import torch
 import pathlib
-import numpy as np
 import pandas as pd
 import torch.cuda as cuda
 
@@ -21,6 +20,19 @@ assert pathmagic
 getcontext().prec = 4
 
 
+def compute_fps(inference_time):
+
+    # Convert inference times (ms to sec)
+    inference_time = inference_time / 1000
+
+    # Compute the frames per sec (FPS)
+    fps = 1 / inference_time
+
+    fps = round(fps, 1)
+
+    return fps
+
+
 class Performance:
 
     def __init__(self, hooks):
@@ -30,14 +42,19 @@ class Performance:
         self.tot_mac = 0
         self.tot_model_mem = 0
         self.model_mem = 0
+        self.layers = []
 
     def reset_performance(self):
         self.tot_flops = 0
         self.tot_mac = 0
         self.model_mem = 0
         self.tot_model_mem = 0
+        self.layers = []
 
     def add_module_variables(self, module):
+
+        if not hasattr(module, '__layers__'):
+            module.__layers__ = None
 
         if not hasattr(module, '__mac__'):
             module.__mac__ = 0
@@ -73,6 +90,9 @@ class Performance:
         self.model_mem += module.__model_mem__
         self.tot_model_mem += module.__tot_mem__
 
+    def get_module_info(self, module):
+        self.layers.append(module.__layers__)
+
     def get_tot_flops(self):
         return float(Decimal(float(self.tot_flops)) / Decimal(1e9))
 
@@ -80,10 +100,10 @@ class Performance:
         return float(Decimal(self.tot_mac) / Decimal(1e9))
 
     def get_tot_mem(self):
-        return self.tot_model_mem
+        return float(Decimal(self.tot_model_mem) / Decimal(1e6))
 
     def get_model_mem(self):
-        return self.model_mem
+        return float(Decimal(self.model_mem) / Decimal(1e6))
 
     def run_warmups(self, num_warmups, model, data):
         with torch.no_grad():
@@ -211,6 +231,12 @@ class Performance:
         # Get mem
         model.apply(self.get_mem)
 
+        # Get layers info
+        model.apply(self.get_module_info)
+
+        # Remove None items
+        layers_info = [layer for layer in self.layers if layer is not None]
+
         # Warming up
         print("[INFO] Warmup begins...")
         self.run_warmups(nwarmup, model, input_data.expand(1, -1, -1, -1))
@@ -233,11 +259,14 @@ class Performance:
 
         # Convert to float and rounding
         params = round(float(params), 4)
-        infer_time = round(float(infer_time), 4)
-        flops = round(float(flops), 4)
-        mac = round(float(mac), 4)
+        flops = round(float(flops), 6)
+        mac = round(float(mac), 6)
         mem = round(float(mem), 4)
         memf = round(float(memf), 4)
+
+        # Get FPS
+        fps = compute_fps(infer_time)
+        infer_time = round(float(infer_time), 2)
 
         # Get model performance metrics (FLOPs, MACs, memory footprint)
         print("[INFO] Model Input Shape:", input_data.size())
@@ -248,8 +277,9 @@ class Performance:
         print(f'[RESULTS] Model Memory (MB): {mem}')
         print(f'[RESULTS] Model Memory Footprint (MB): {memf}')
         print(f'[RESULTS] Model Average Inference Time: {infer_time}')
+        print(f'[RESULTS] Model FPS: {fps}')
 
-        return infer_time, flops, mac, memf, params
+        return fps, infer_time, flops, mac, memf, params, layers_info
 
     def read_data(self, img_size):
 

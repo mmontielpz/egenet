@@ -4,7 +4,7 @@ import torch.nn as nn
 
 from torchvision import models
 
-from modules.block import LWTBlock
+from modules.block import EGEBlock
 
 assert pathmagic
 
@@ -92,7 +92,7 @@ class EGENet(nn.Module):
 
             # Adding a block
             fe += [
-                LWTBlock(feature_map, self.in_ch, out_ch, stride, exp_ratio)
+                EGEBlock(feature_map, self.in_ch, out_ch, stride, exp_ratio)
             ]
 
             # Get new feature map size
@@ -123,16 +123,12 @@ class EGENet(nn.Module):
     def forward(self, x):
 
         for layer in self.model:
-            # print()
-            # print(f'[DEBUG] Input Tensor Shape: {x.shape}')
-            # print(f'[DEBUG] Layer: {layer}')
 
             if isinstance(layer, nn.Linear):
                 x = layer(x.flatten(1))
             else:
+                # print(f'[DEBUG] Input Tensor Shape: {x.shape}')
                 x = layer(x)
-
-            # print(f'[DEBUG] Output Tensor Shape: {x.shape}')
-            # print()
+                # print(f'[DEBUG] Output Tensor Shape: {x.shape}')
 
         return x

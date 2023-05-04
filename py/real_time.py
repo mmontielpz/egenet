@@ -90,10 +90,10 @@ def benchmark(berk_cfg):
     # Create stats object to obtain model performance
     perf = Performance(hooks)
 
-    # Benchmarking model (Batch size 32)
-    infer_time, flops, mac, memf, params = \
-        perf.model_benchmark(model,
-                             input_shape=(batch_size, 3, img_size, img_size))
+    # Benchmarking model
+    fps, infer_time, flops, mac, memf, params, layers_info \
+        = perf.model_benchmark(model,
+                               input_shape=(batch_size, 3, img_size, img_size))
 
     # Clean all memory
     gc.collect()
@@ -106,30 +106,18 @@ def benchmark(berk_cfg):
     berk["img_size"] = img_size
     berk["model_name"] = cfg.MODEL.NAME
     berk["params"] = params
+    berk["fps"] = fps
     berk["infer_time"] = infer_time
     berk["flops"] = flops
     berk["mac"] = mac
     berk["memf"] = memf
+    berk["info"] = layers_info
 
     # Reset performance
     perf.reset_performance()
     del perf
 
     return berk
-
-
-def add_results(data, df):
-
-    col_names = ['batch size', 'img size', 'model', 'params (M)', 'flops (M)',
-                 'mac (M)', 'memory footprint (mb)', 'inference time (ms)']
-
-    # Append data
-    df = df.append(pd.DataFrame(
-        [[data["batch_size"], data["img_size"], data["model_name"],
-         data["params"], data["flops"], data["mac"], data["memf"],
-         data["infer_time"]]], columns=col_names), ignore_index=True)
-
-    return df
 
 
 def main(args):
@@ -164,21 +152,19 @@ def main(args):
     berk = benchmark(berk_cfg)
     _logger.info('Benchmark with batch size of 1')
 
-    # Create data frame
-    col_names = ['batch size', 'img size', 'model', 'params (M)', 'flops (M)',
-                 'mac (M)', 'memory footprint (mb)', 'inference time (ms)']
+    # Extract layers and blocks info
+    info = berk.pop("info")
 
-    # Create data frame
-    df_perf = pd.DataFrame(columns=col_names)
-
-    # Add benchmark results
-    res_perf = add_results(berk, df_perf)
-    _logger.info('Adding benchmark results')
+    # Create data frames
+    df_perf = pd.DataFrame([berk])
+    df_layers = pd.DataFrame(info)
 
     # Save benchmark results
     results_path = get_path("results")
     csv_metrics = results_path + berk["model_cfg"] + "-perf-metrics.csv"
-    res_perf.to_csv(csv_metrics)
+    df_perf.to_csv(csv_metrics)
+    csv_metrics = results_path + berk["model_cfg"] + "-layers-info.csv"
+    df_layers.to_csv(csv_metrics)
     _logger.info('Saved benchmark results')
 
 
