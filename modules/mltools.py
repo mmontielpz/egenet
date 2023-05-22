@@ -505,7 +505,7 @@ def one_epoch(params, mode):
     class_recs = []
 
     # Create Metrics object
-    metrics = Metrics(class_names)
+    metrics = Metrics()
 
     # Train
     if mode:
@@ -521,11 +521,11 @@ def one_epoch(params, mode):
             # Send data to cuda
             x, y = x.to(device), y.to(device)
 
-            # Prediction
-            y_pred = model(x)
+            # Get logits from model
+            logits = model(x)
 
             # New Focal Loss
-            loss = loss_fn(y_pred, y)
+            loss = loss_fn(logits, y)
 
             # Casting to avoid NaN
             loss = loss.double()
@@ -540,13 +540,15 @@ def one_epoch(params, mode):
             optimizer.step()
 
             # Add batch samples to metrics object
-            metrics.add_samples(y_pred, y)
+            metrics.add_samples(logits, y)
 
             # Getting batch loss
             batch_loss += loss.item() * x.size(0)
 
-        # Get metrics object predictions
-        metrics.get_cm_cases()
+        # Get confusion matrix
+        cm = metrics.get_cm_cases()
+        print(f'[DEBUG] Confusion Matrix: {cm}')
+        sys.exit()
 
         # Computing precision, recall, and f1-score per class
         for i in range(num_classes):

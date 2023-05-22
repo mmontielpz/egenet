@@ -380,6 +380,11 @@ def get_results(cfg, logger):
     res_accs.to_csv(csv_metrics)
     logger.info('Top accuracies saved')
 
+    # General Accuracy
+    metrics = test_metrics["metrics"]
+    print(metrics.cm)
+    sys.exit()
+
     """
     # General Accuracy
     metrics = test_metrics["metrics"]
