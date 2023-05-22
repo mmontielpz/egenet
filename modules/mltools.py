@@ -30,8 +30,11 @@ from modules.utils import (
     count_samples, get_num_classes
 )
 
-
 assert pathmagic
+
+# Define the maximum gradient norm
+MAX_GRAD_NORM = 1.0
+
 
 
 class Transforms:
@@ -529,6 +532,11 @@ def one_epoch(params, mode):
 
             # Backward
             loss.backward()
+
+            # Clip gradients
+            torch.nn.utils.clip_grad_norm_(model.parameters(),
+                                           MAX_GRAD_NORM)
+            # Optimization
             optimizer.step()
 
             # Add batch samples to metrics object
@@ -688,11 +696,12 @@ def training(params):
     train_f1scores = []
     valid_f1scores = []
 
-    early_stopping_iter = 20
+    early_stopping_iter = 10
     early_stopping_counter = 0
 
     valid_loss = 0.0
     best_valid_loss = np.inf
+    epoch_counter = 0
 
     # Getting the total samples of the train data loader
     tot_samples = len(train_loader.dataset)
@@ -760,15 +769,20 @@ def training(params):
         valid_losses.append(valid_loss)
         valid_f1scores.append(valid_f1score)
 
-        # Create checkpoint
+        # Create checkpoints for weights and configuration model
         checkpoint = {
+            'epoch': epoch,
             'model_state_dict': model.state_dict(),
             'class_id_to_name': model.class_id_to_name
         }
 
-        # Set checkpoint name
-        ckp_model = model_path + "cpk-epoch-" + str(epoch) + ".pth"
-        best_model = model_path + "best-model-epoch-" + str(epoch) + ".pth"
+        # Set checkpoint names
+        ckp_model = model_path + model_name + "-epoch-" \
+            + str(epoch) + ".pth"
+        best_model = model_path + model_name + "-best.pth"
+
+        # Counting epochs for checkpoint
+        epoch_counter += 1
 
         # Save the model for the best validation loss
         if valid_loss < best_valid_loss:
@@ -782,6 +796,12 @@ def training(params):
 
         else:
             early_stopping_counter += 1
+
+            # Save checkpoint model each 10 epochs
+            if epoch_counter == 10:
+                save_ckp(checkpoint, True, ckp_model, best_model)
+                # Reset checkpoint counter
+                epoch_counter = 0
 
         # Check early stopping
         if early_stopping_counter > early_stopping_iter \

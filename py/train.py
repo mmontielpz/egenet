@@ -6,10 +6,10 @@ import pathmagic
 
 import os
 import gc
+import sys
 import logging
 import argparse
 
-import torch
 import torch.cuda as cuda
 
 from config import (
@@ -85,9 +85,18 @@ def train(cfg, logger):
     # Model training
     dict_losses = training(params)
 
-    out = {}
-    out["losses"] = dict_losses
-    out["model"] = model
+    # Getting model configuration
+    model_cfg = {
+        "init_exp_ratio": cfg.MODEL.INIT_EXP_RATIO,
+        "exp_ratio": cfg.MODEL.EXP_RATIO,
+        "max_fts": cfg.MODEL.MAX_FEATURES,
+        "min_fts_ratio": cfg.MODEL.MIN_FEATURES_RATIO
+    }
+
+    # Creating output
+    out = {"losses": dict_losses,
+           "model_name": model_name,
+           "model_cfg": model_cfg}
 
     return out
 
@@ -95,22 +104,14 @@ def train(cfg, logger):
 def save_train_res(cfg, train_out, logger):
 
     # Getting model and losses
-    model = train_out["model"]
+    model_name = train_out["model_name"]
+    model_cfg = train_out["model_cfg"]
     dict_losses = train_out["losses"]
     train_path = get_path('train')
 
     # Save model weights
     model_name = cfg.DATASET.NAME.lower() + "-" + cfg.MODEL.NAME + \
         "x" + str(cfg.DATASET.IMAGE_SIZE)
-    ckp_model = train_path + model_name + ".pth"
-
-    checkpoint = {
-        'arch': cfg.MODEL.NAME,
-        'epoch': len(dict_losses["train_losses"]),
-        'valid_f1score': dict_losses["valid_f1scores"][-1],
-        'model_state_dict': model.state_dict(),
-        'class_id_to_name': model.class_id_to_name
-    }
 
     # Save model configuration
     model_cfg = {
@@ -123,10 +124,7 @@ def save_train_res(cfg, train_out, logger):
     # Save the model configuration
     pkl_file = train_path + model_name + "-cfg.pkl"
     pkl(pkl_file, model_cfg, mode=True)
-
-    # Saving checkpoint
-    torch.save(checkpoint, ckp_model)
-    logger.info('Model saved')
+    logger.info('Model configuration saved')
 
     # Saving losses
     pkl_file = train_path + cfg.DATASET.NAME.lower() + "x" + \
