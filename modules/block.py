@@ -4,7 +4,9 @@ import torch.nn as nn
 
 class ADDSBC(nn.Module):
     def __init__(self, in_fts, out_fts):
-        super().__init__()
+        super(ADDSBC, self).__init__()
+
+        self.name = "addsbc"
 
         self.addsbc1w1xN = nn.Conv2d(in_fts, 1 * in_fts, groups=in_fts,
                                      kernel_size=(1, 3), stride=(1, 1),
@@ -60,7 +62,9 @@ class ADDSBC(nn.Module):
 
 class EGEBlock(nn.Module):
     def __init__(self, fmap_size, in_fts, out_fts, stride, exp_ratio):
-        super().__init__()
+        super(EGEBlock, self).__init__()
+
+        self.name = "egeblock"
 
         # Expand Features
         exp_fts = in_fts * exp_ratio

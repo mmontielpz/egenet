@@ -768,7 +768,7 @@ def training(params):
 
         # Set checkpoint name
         ckp_model = model_path + "cpk-epoch-" + str(epoch) + ".pth"
-        best_model = model_path + "best-model.pth"
+        best_model = model_path + "best-model-epoch-" + str(epoch) + ".pth"
 
         # Save the model for the best validation loss
         if valid_loss < best_valid_loss:

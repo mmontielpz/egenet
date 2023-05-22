@@ -6,6 +6,7 @@ import pathmagic
 
 import os
 import gc
+import torch
 import logging
 import argparse
 
@@ -95,6 +96,19 @@ def benchmark(berk_cfg):
         = perf.model_benchmark(model,
                                input_shape=(batch_size, 3, img_size, img_size))
 
+    # Dummy input data tensor
+    x = torch.randn(1, 3, img_size, img_size)
+
+    # Dummy target tensor
+    shape = (1, cfg.DATASET.NUM_CLASSES)
+    y = torch.rand(*shape).long()
+
+    # Send to cuda
+    x, y = x.to("cuda"), y.to("cuda")
+
+    # Benchmark forward and backward times
+    fwd_time, bwd_time = perf.get_model_fwd_bwd_time(model, x, y)
+
     # Clean all memory
     gc.collect()
     cuda.empty_cache()
@@ -108,6 +122,8 @@ def benchmark(berk_cfg):
     berk["params"] = params
     berk["fps"] = fps
     berk["infer_time"] = infer_time
+    berk["fwd_time"] = fwd_time
+    berk["bwd_time"] = bwd_time
     berk["flops"] = flops
     berk["mac"] = mac
     berk["memf"] = memf

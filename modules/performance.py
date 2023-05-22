@@ -2,6 +2,8 @@ import pathmagic
 
 import gc
 import torch
+import time
+import math
 import pathlib
 import pandas as pd
 import torch.cuda as cuda
@@ -18,6 +20,37 @@ assert pathmagic
 
 # Precision of 4
 getcontext().prec = 4
+
+
+def allocate_tensor(shape):
+
+    # calculate size of tensor in bytes
+    tensor = torch.zeros(size=shape, dtype=torch.float32)
+    element_size = tensor.element_size()
+    fact_numel = tensor.storage().size()
+    fact_memory_size = fact_numel * element_size
+
+    # For any tensor PyTorch Allocate at least 512 Bytes, so we round up to
+    # a multiple of 512
+    tensor_size = math.ceil(fact_memory_size / 512) * 512
+    tensor_size *= 1800
+
+    # get available memory
+    gc.collect()  # ensure memory is freed
+    free_memory = torch.cuda.get_device_properties(0).total_memory - \
+        torch.cuda.memory_allocated(0)
+    # free_memory = torch.cuda.max_memory_allocated() - \
+    #     torch.cuda.memory_allocated()
+
+    print(f"Size of tensor to be allocated: {tensor_size} bytes")
+    print(f"Free memory available: {free_memory} bytes")
+
+    if tensor_size > free_memory:
+        print(f"[ERROR]: Not enough memory to allocate \
+              tensor of shape {shape}")
+        return False
+    else:
+        return True
 
 
 def compute_fps(inference_time):
@@ -40,15 +73,13 @@ class Performance:
         self.handles = []
         self.tot_flops = 0
         self.tot_mac = 0
-        self.tot_model_mem = 0
-        self.model_mem = 0
+        self.tot_mem = 0
         self.layers = []
 
     def reset_performance(self):
         self.tot_flops = 0
         self.tot_mac = 0
-        self.model_mem = 0
-        self.tot_model_mem = 0
+        self.tot_mem = 0
         self.layers = []
 
     def add_module_variables(self, module):
@@ -61,9 +92,6 @@ class Performance:
 
         if not hasattr(module, '__flops__'):
             module.__flops__ = 0
-
-        if not hasattr(module, '__model_mem__'):
-            module.__model_mem__ = 0
 
         if not hasattr(module, '__tot_mem__'):
             module.__tot_mem__ = 0
@@ -87,8 +115,7 @@ class Performance:
         self.tot_mac += module.__mac__
 
     def get_mem(self, module):
-        self.model_mem += module.__model_mem__
-        self.tot_model_mem += module.__tot_mem__
+        self.tot_mem += module.__tot_mem__
 
     def get_module_info(self, module):
         self.layers.append(module.__layers__)
@@ -100,14 +127,11 @@ class Performance:
         return float(Decimal(self.tot_mac) / Decimal(1e9))
 
     def get_tot_mem(self):
-        return float(Decimal(self.tot_model_mem) / Decimal(1e6))
-
-    def get_model_mem(self):
-        return float(Decimal(self.model_mem) / Decimal(1e6))
+        return float(Decimal(self.tot_mem) / Decimal(1e6))
 
     def run_warmups(self, num_warmups, model, data):
         with torch.no_grad():
-            for _ in tqdm(range(num_warmups), desc="Warmups Dry-runs"):
+            for _ in tqdm(range(num_warmups), desc="[Running] Warmups Dry-runs"):
                 _ = model.forward(data)
         cuda.synchronize()
 
@@ -116,7 +140,7 @@ class Performance:
         fwd_times = []
         bwd_times = []
 
-        for _ in tqdm(range(100), desc="Measuring fwd/bwd time"):
+        for _ in tqdm(range(100), desc="[Running] Measuring fwd/bwd time"):
 
             # Enable gradients
             for param in model.parameters():
@@ -138,7 +162,7 @@ class Performance:
 
             # Estimate forward pass time
             fwd_time = round(start_time.elapsed_time(end_time), 4)
-            fwd_time = fwd_time / x.shape[0]
+            # fwd_time = fwd_time / x.shape[0]
             fwd_times.append(fwd_time)
 
             # Backward pass
@@ -150,7 +174,7 @@ class Performance:
 
             # Estimate backward pass time
             bwd_time = round(start_time.elapsed_time(end_time), 4)
-            bwd_time = bwd_time / x.shape[0]
+            # bwd_time = bwd_time / x.shape[0]
             bwd_times.append(bwd_time)
 
             # Disable gradients
@@ -161,6 +185,10 @@ class Performance:
         fwd_time = compute_avg(fwd_times)
         bwd_time = compute_avg(bwd_times)
 
+        # Round precision
+        fwd_time = round(fwd_time, 2)
+        bwd_time = round(bwd_time, 2)
+
         return fwd_time, bwd_time
 
     def get_model_infer_time(self, model, x):
@@ -170,7 +198,7 @@ class Performance:
             param.requires_grad = False
 
         infer_times = []
-        for _ in tqdm(range(100), desc="Measuring inference time"):
+        for _ in tqdm(range(100), desc="[Running] Measuring inference time"):
 
             # Synchronize GPU time ad measure Forward pass
             cuda.synchronize()
@@ -255,13 +283,11 @@ class Performance:
 
         # Get total memory footprint
         memf = self.get_tot_mem()
-        mem = self.get_model_mem()
 
         # Convert to float and rounding
         params = round(float(params), 4)
         flops = round(float(flops), 6)
         mac = round(float(mac), 6)
-        mem = round(float(mem), 4)
         memf = round(float(memf), 4)
 
         # Get FPS
@@ -274,7 +300,6 @@ class Performance:
         print(f'[RESULTS] Model Params (M): {params}')
         print(f'[RESULTS] Model FLOPs (G): {flops}')
         print(f'[RESULTS] Model MAC (G): {mac}')
-        print(f'[RESULTS] Model Memory (MB): {mem}')
         print(f'[RESULTS] Model Memory Footprint (MB): {memf}')
         print(f'[RESULTS] Model Average Inference Time: {infer_time}')
         print(f'[RESULTS] Model FPS: {fps}')
@@ -310,6 +335,89 @@ class Performance:
                          annotations=df_test,
                          root_path=data_path,
                          transform=data_transform)
+
+        return data
+
+    def run_test_peak_mem(self, img_size, model, secs):
+
+        # Freeze parameters
+        for param in model.parameters():
+            param.requires_grad = False
+
+        # Set model to inference mode
+        model = model.eval()
+
+        # Create dummy input data tensor
+        batch_size = 1
+        tensor_shape = (batch_size, 3, 448, 448)
+        tensor = torch.randn(tensor_shape)
+
+        # Send to cuda
+        tensor = tensor.to("cuda")
+        print(f'[DEBUG] First tensor batch size: {tensor.shape}')
+
+        # Start time
+        start_time = time.time()
+
+        data = []
+        while time.time() - start_time < secs:
+
+            current_time = time.time()
+            elapsed_time = current_time - start_time
+
+            # Each 5 secs increase the batch size
+            if elapsed_time > 5:
+
+                # Increase the tensor batch size by factor of 2
+                batch_size *= 2
+                new_tensor_shape = (batch_size, 3, 448, 448)
+                print(f'[DEBUG] New Tensor Shape: {new_tensor_shape}')
+
+                # available memory ?
+                mem_avail = allocate_tensor(new_tensor_shape)
+
+                if not mem_avail:
+                    print(f'[DEBUG] Not more available memory \
+                          last batch size is: {batch_size}')
+                    # Saving data
+                    # data.append([None, None, None])
+                    break
+
+                else:
+                    new_tensor = torch.randn(new_tensor_shape)
+                    new_tensor[:tensor.shape[0], :, :, :] = tensor
+                    tensor = new_tensor
+
+                    # Send to cuda
+                    tensor = tensor.to("cuda")
+                    print(f'[DEBUG] Increased batch size to: {batch_size}')
+
+                # Update start time in order achieve the next 10 secs
+                start_time = current_time
+
+                # Synchronize GPU time ad measure Forward pass
+                cuda.synchronize()
+
+                # Create CUDA timers
+                cu_start_time = cuda.Event(enable_timing=True)
+                cu_end_time = cuda.Event(enable_timing=True)
+
+                # Inference time
+                cu_start_time.record()
+                _ = model(tensor)
+                cu_end_time.record()
+                cuda.synchronize()
+
+                # Estimate inference time
+                infer_time = round(cu_start_time.elapsed_time(cu_end_time), 2)
+
+                # Model prediction
+
+                # Saving data
+                # data.append([batch_size, infer_time, acc])
+
+            time.sleep(1)
+            print(f'[INFO] Elapsed time: {round(elapsed_time)}')
 
         return data
 
