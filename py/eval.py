@@ -61,7 +61,7 @@ def top_accs(dataset_name):
     # Load model weights
     train_path = get_path("train")
     model_name = cfg.DATASET.NAME.lower() + "-" + cfg.MODEL.NAME + "x" + \
-        str(cfg.DATASET.IMAGE_SIZE) + ".pth"
+        str(cfg.DATASET.IMAGE_SIZE) + "-best.pth"
     ckp_model = train_path + model_name
 
     ckp_cfg = {}
@@ -104,7 +104,7 @@ def get_inferences(eval_type, samples, dataset_name, png_name):
     # Load model weights
     train_path = get_path("train")
     model_name = cfg.DATASET.NAME.lower() + "-" + cfg.MODEL.NAME + "x" + \
-        str(cfg.DATASET.IMAGE_SIZE) + ".pth"
+        str(cfg.DATASET.IMAGE_SIZE) + "-best.pth"
     ckp_model = train_path + model_name
 
     ckp_cfg = {}

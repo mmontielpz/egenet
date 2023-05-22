@@ -672,11 +672,11 @@ def training(params):
     df = pd.DataFrame(columns=cols)
 
     # Getting dataset name
-    dataset_name = params["dataset_name"]
+    # dataset_name = params["dataset_name"]
     model_name = params["model_name"]
 
     # Create csv file
-    csv_name = dataset_name.lower() + "-" + model_name + "-global-losses.csv"
+    csv_name = model_name + "-global-losses.csv"
     csv_file = model_path + csv_name
 
     # Write csv file
@@ -696,7 +696,7 @@ def training(params):
     train_f1scores = []
     valid_f1scores = []
 
-    early_stopping_iter = 10
+    early_stopping_iter = 25
     early_stopping_counter = 0
 
     valid_loss = 0.0

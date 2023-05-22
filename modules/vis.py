@@ -158,42 +158,38 @@ def plot_class_distribution(class_samples, base_color, fig_name):
 
 
 def plot_curves(data, curve_type, fig_name, debug=True):
-
     fig, axes = plt.subplots()
 
     if curve_type.lower() == "loss":
         data_key = "losses"
         y_label = "Loss"
-        title_ = "Losses"
         loc_pos = 'upper right'
 
     elif curve_type.lower() == "f1score":
         data_key = "f1scores"
         y_label = "F1-score"
-        title_ = "F1-scores"
         loc_pos = 'lower right'
 
     train_curve = data["train_" + data_key]
     valid_curve = data["valid_" + data_key]
 
-    train_last = train_curve[-1]
-    train_last = float(train_last)
-    train_last = round(train_last, 4)
+    train_last = round(float(train_curve[-1]), 4)
+    valid_last = round(float(valid_curve[-1]), 4)
 
-    valid_last = valid_curve[-1]
-    valid_last = float(valid_last)
-    valid_last = round(valid_last, 4)
+    epochs = range(1, len(train_curve) + 1)
 
-    epochs = [epoch for epoch in range(1, len(train_curve) + 1)]
-
-    plt.plot(epochs, train_curve, label='Train ' + y_label + ' = ' + str(train_last))
-    plt.plot(epochs, valid_curve, label='Valid ' + y_label + ' = ' + str(valid_last))
+    plt.plot(epochs, train_curve,
+             label='Train ' + y_label + ' = ' + str(train_last),
+             color="#0652DD", marker='o', markersize=4)
+    plt.plot(epochs, valid_curve,
+             label='Valid ' + y_label + ' = ' + str(valid_last),
+             color="#FFA801", marker='o', markersize=4)
 
     plt.grid(True)
     plt.xlabel('Epoch')
     plt.ylabel(y_label)
-    plt.title('Train and Validation ' + title_)
     plt.legend(loc=loc_pos)
+    plt.tight_layout()  # Improves spacing between subplots
 
     if fig_name:
         plt.savefig(fig_name, format='png', dpi=300)
@@ -207,8 +203,7 @@ def plot_curves(data, curve_type, fig_name, debug=True):
 def plot_classification(sample, prediction, fig_name, latex=False):
 
     # Sets up our plot
-    plt.figure()
-    ax = plt.subplot(2, 1, 1)
+    fig, ax = plt.subplots(1, 2, figsize=(15, 16))
 
     # Get sample
     img, title_ = sample
@@ -216,53 +211,37 @@ def plot_classification(sample, prediction, fig_name, latex=False):
     # Convert img tensor to numpy array
     img = np.array(img).astype(np.float32)
 
-    # Plot img
-    plt.title(title_, size=24)
-
-    # Hide grid lines
-    ax.grid(False)
-    ax.set_xticks([])
-    ax.set_yticks([])
-    ax.imshow(img)
+    # Create a subplot for img
+    ax[0].imshow(img)
+    ax[0].set_title(title_, size=24)
+    ax[0].axis('off')
 
     # Get prediction info
     top_probs, top_labels, top_classes = prediction
     top_probs = top_probs[0].cpu().numpy()
 
-    # Convert the probabilities to percentages
+    # Convert probabilities to 0-100 range
     top_probs = [round(p * 100, 2) for p in top_probs]
 
-    # Plot bar chart
-    plt.subplot(2, 1, 2)
-    ax = sns.barplot(x=top_probs, y=top_classes, color=sns.color_palette()[0])
+    # Formatting top labels
+    top_labels = [f'Class {label}' for label in top_labels]
 
-    # List of tick labels
-    if latex:
-        y_tick_labels = [class_name + "\n(" + str(p) + "\%)" for p, class_name in zip(top_probs, top_classes)]
-    else:
-        y_tick_labels = [class_name + "\n(" + str(p) + "%)" for p, class_name in zip(top_probs, top_classes)]
-
-    # Set the y-axis ticks to display percentages
-    ax.set_yticklabels(y_tick_labels)
-
-    # Set the y-axis label to indicate the probabilities are percentages
-    if latex:
-        ax.set_xlabel('Class Probability (\%)')
-    else:
-        ax.set_xlabel('Class Probability (%)')
-
-    title_ = title_.replace(" ", "")
-    title_ = title_.replace("/", "")
+    # Create a subplot for horizontal bar
+    ax[1].barh(np.arange(1, len(top_probs), 1), top_probs)
+    ax[1].yticks(np.arange(1, len(top_labels), 1), top_labels)
 
     # Save img
     if fig_name:
         fig_name = str(fig_name)
-        plt.savefig(fig_name + "-" + title_ + "-classification.png",
-                    format='png', dpi=300)
+
+        # Clean title
+        title_ = title_.replace(" ", "").replace("(", "").replace(")", "").replace("/", "").lower()
+
+        plt.savefig(f'{fig_name}-{title_}-classification.png', format='png', dpi=300)
     else:
         plt.show()
 
-    plt.close()
+    plt.close(fig)
 
 
 def plot_cm(dataset_name, cm, fig_name, num_classes, debug=True):

@@ -60,7 +60,7 @@ def test(cfg, logger):
     logger.info('Model built')
 
     # Loading model weights
-    ckp_model = train_path + model_name + ".pth"
+    ckp_model = train_path + model_name + "-best.pth"
 
     ckp_cfg = {}
     ckp_cfg["model_ckp"] = ckp_model
