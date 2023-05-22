@@ -6,6 +6,9 @@ import numpy as np
 import seaborn as sns
 import matplotlib.pyplot as plt
 import matplotlib.colors as mcolors
+import matplotlib.ticker as ticker
+
+from config import map_gtsrb_class_by_name
 
 # from modules.mltools import compute_class_roc
 from modules.utils import check_img, add_newline
@@ -203,17 +206,21 @@ def plot_curves(data, curve_type, fig_name, debug=True):
 def plot_classification(sample, prediction, fig_name, latex=False):
 
     # Sets up our plot
-    fig, ax = plt.subplots(1, 2, figsize=(15, 16))
+    fig, ax = plt.subplots(1, 2, figsize=(15, 16),
+                           gridspec_kw={'wspace': 0.5})
 
     # Get sample
     img, title_ = sample
+
+    # Map class id
+    class_id = map_gtsrb_class_by_name[title_]
 
     # Convert img tensor to numpy array
     img = np.array(img).astype(np.float32)
 
     # Create a subplot for img
     ax[0].imshow(img)
-    ax[0].set_title(title_, size=24)
+    ax[0].set_title(title_ + "\n" + "Class Id: " + str(class_id), size=24)
     ax[0].axis('off')
 
     # Get prediction info
@@ -227,8 +234,13 @@ def plot_classification(sample, prediction, fig_name, latex=False):
     top_labels = [f'Class {label}' for label in top_labels]
 
     # Create a subplot for horizontal bar
-    ax[1].barh(np.arange(1, len(top_probs), 1), top_probs)
-    ax[1].yticks(np.arange(1, len(top_labels), 1), top_labels)
+    ax[1].barh(np.arange(1, len(top_probs) + 1, 1), top_probs,
+               color="#FFA801", height=0.25)
+    ax[1].set_yticks(np.arange(1, len(top_labels) + 1, 1))
+    ax[1].set_yticklabels(top_labels)
+
+    # Set x-axis labels as percentages
+    ax[1].xaxis.set_major_formatter(ticker.PercentFormatter())
 
     # Save img
     if fig_name:

@@ -64,10 +64,6 @@ def get_samples_per_class(dataset_name, train=True):
     return classes
 
 
-
-
-
-
 def make_directory(path):
     try:
         os.mkdir(path)
