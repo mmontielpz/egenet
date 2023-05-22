@@ -545,10 +545,13 @@ def one_epoch(params, mode):
             # Getting batch loss
             batch_loss += loss.item() * x.size(0)
 
-        # Get confusion matrix
-        cm = metrics.get_cm_cases()
-        print(f'[DEBUG] Confusion Matrix: {cm}')
-        sys.exit()
+        # Get cases (tp, fp, tn, fn)
+        metrics.get_cm_cases()
+
+        # Debugging
+        cm = metrics.get_confusion_matrix()
+        print(f'[DEBUG] Confusion matrix (shape): {cm.shape}')
+        print(f'[DEBUG] Confusion matrix: {cm}')
 
         # Computing precision, recall, and f1-score per class
         for i in range(num_classes):
@@ -601,17 +604,17 @@ def one_epoch(params, mode):
 
             with torch.no_grad():
 
-                # Prediction
-                y_pred = model(x)
+                # Get logits from model
+                logits = model(x)
 
                 # New Focal Loss
-                loss = loss_fn(y_pred, y)
+                loss = loss_fn(logits, y)
 
                 # Casting to avoid NaN
                 loss = loss.double()
 
                 # Add batch samples to metrics object
-                metrics.add_samples(y_pred, y)
+                metrics.add_samples(logits, y)
 
                 # Getting batch loss
                 batch_loss += loss.item() * x.size(0)
