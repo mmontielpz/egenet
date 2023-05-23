@@ -58,7 +58,7 @@ def read_model(cfg, logger):
     if cfg.MODEL.NAME == "egenet":
 
         # Loading model weights
-        ckp_model = train_path + model_name + ".pth"
+        ckp_model = train_path + model_name + "-best.pth"
 
         ckp_cfg = {}
         ckp_cfg["model_ckp"] = ckp_model
@@ -131,7 +131,6 @@ def main(args):
     cuda.empty_cache()
 
     # Dataset configuration
-    cfg.MODEL.NAME = args.model_name
     cfg.DATASET.NAME = args.dataset_name
     cfg.DATASET.NUM_CLASSES = get_num_classes(cfg.DATASET.NAME)
 
@@ -166,11 +165,8 @@ def main(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
 
-    parser.add_argument('--dataset_name', type=str, default='lisaC',
+    parser.add_argument('--dataset_name', type=str, default='gtsrb',
                         help='Specify dataset name')
-
-    parser.add_argument('--model_name', type=str, default='egenet',
-                        help='Specify model name')
 
     parser.add_argument('--secs', type=int, default=60,
                         help='Number of max secs to run the script')

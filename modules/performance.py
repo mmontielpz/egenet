@@ -22,6 +22,7 @@ assert pathmagic
 getcontext().prec = 4
 
 
+import sys
 def allocate_tensor(shape):
 
     # calculate size of tensor in bytes
@@ -33,7 +34,9 @@ def allocate_tensor(shape):
     # For any tensor PyTorch Allocate at least 512 Bytes, so we round up to
     # a multiple of 512
     tensor_size = math.ceil(fact_memory_size / 512) * 512
-    tensor_size *= 1800
+    print(f'[DEBUG] Estimated tensor size: {tensor_size}')
+    sys.exit()
+    # tensor_size *= 1800
 
     # get available memory
     gc.collect()  # ensure memory is freed
