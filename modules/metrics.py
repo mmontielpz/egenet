@@ -159,7 +159,7 @@ class Metrics:
             tpr[class_idx] = []
 
             # Iterate over the sorted probabilities to compute true positive and false positive counts
-            for i in range(len(sorted_probs)):
+            for i, prob in enumerate(sorted_probs):
                 if sorted_gt[i] == 1:
                     tp_count += 1
                 else:
@@ -177,9 +177,25 @@ class Metrics:
             tpr[class_idx] = np.array(tpr[class_idx])
 
             # Compute the AUROC score for the specific class using the trapezoidal rule
+            # auroc[class_idx] = self.rectangle_integration(fpr[class_idx], tpr[class_idx])
             auroc[class_idx] = np.trapz(tpr[class_idx], fpr[class_idx])
-
-        return auroc, tpr, fpr
 
         # Compute the average AUROC score across all classes
         # average_auroc = np.mean(list(auroc.values()))
+        return auroc, tpr, fpr
+
+    def rectangle_integration(self, x, y):
+
+        # Compute the width of each rectangle
+        width = np.diff(x)
+
+        # Compute the height of each rectangle
+        height = y[:-1]
+
+        # Compute the area of each rectangle
+        area = width * height
+
+        # Compute the total area under the curve using the rectangle method
+        total_area = np.sum(area)
+
+        return total_area

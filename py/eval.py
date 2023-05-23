@@ -35,8 +35,8 @@ from modules.mltools import (
 )
 
 from modules.vis import (
-    plot_config, plot_curves, plot_cm, plot_class_auc_roc,
-    plot_classification, show_batch, plot_clear
+    plot_config, plot_curves, plot_cm, plot_classification,
+    show_batch, plot_clear, plot_multiclass_auc_roc
 )
 
 # Ignore noqa pep8
@@ -531,30 +531,18 @@ def get_results(cfg, logger):
 
     plot_config(plot_cfg)
 
-    for idx in range(0, len(minor_classes)):
+    # Create figure name
+    png_name = results_name + "-multi-class-minors-auroc"
 
-        # Get its aucroc, fprs and tprs
-        auc = minor_aurocs[idx]
-        tprs = minor_tprs[idx]
-        fprs = minor_fprs[idx]
+    # Getting the class names
+    class_names = [map_class(cfg.DATASET.NAME, "id", minor_class)
+                   for minor_class in minor_classes]
 
-        # Getting minor class id
-        minor_class = minor_classes[idx]
-
-        # Getting class name
-        class_name = map_class(cfg.DATASET.NAME, "id", minor_class)
-
-        # Fixed class names
-        class_name = class_name.replace(" ", "")
-        class_name = class_name.replace("/", "")
-
-        # Create figure name
-        png_name = results_name + "-" + class_name + "-minor-auc-roc"
-
-        # Plotting Individual Minority AUC-ROC Class curve
-        plot_class_auc_roc(tprs, fprs, auc, png_name)
-        plot_clear()
-        logger.info('Minority Class AUC-ROC curve saved')
+    # Plot Multi Class
+    plot_multiclass_auc_roc(minor_tprs, minor_fprs, minor_aurocs,
+                            png_name, class_names)
+    plot_clear()
+    logger.info('Multi-Class Minority AUROC curve saved')
 
 
 def main(args):

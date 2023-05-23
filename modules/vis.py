@@ -1,6 +1,5 @@
 import pathmagic
 
-import pandas as pd
 import numpy as np
 
 import seaborn as sns
@@ -9,8 +8,6 @@ import matplotlib.colors as mcolors
 import matplotlib.ticker as ticker
 
 from config import map_gtsrb_class_by_name
-
-# from modules.mltools import compute_class_roc
 from modules.utils import check_img, add_newline
 
 assert pathmagic
@@ -299,80 +296,43 @@ def plot_cm(dataset_name, cm, fig_name, num_classes, debug=True):
 
 
 def plot_class_auc_roc(tprs, fprs, auc, fig_name):
+    plt.figure()
 
     plt.plot(fprs, tprs, linestyle="--", marker='o', markersize=2,
              color='blue', lw=1, clip_on=False, label=None, alpha=1)
     plt.plot([0, 1], [0, 1], color='navy', linestyle='--', label=None)
-    plt.xlim([-0.05, 1.05])
-    plt.ylim([-0.05, 1.05])
     plt.fill_between(fprs, tprs, alpha=0.2, lw=1, color='darkblue')
 
-    plt.xlabel('False Positive Rate')
-    plt.ylabel('True Positive Rate')
-    plt.title('AUC-ROC curve, AUC=%.4f' % auc)
-
-    plt.draw()
-    plt.savefig(fig_name + ".png", format='png', dpi=300)
-
-
-def plot_multiclass_auc_roc(classes, data, thresholds, fig_name):
-
-    colors = ["#f39c12", "#d35400", "#c0392b", "#16a085", "#27ae60"]
-    markers = ["o", "*", "+", "x", "."]
-    opacity = 1
-    # opacity = 0.175
-    # opacity = 0.2
-
-    for i, class_id in enumerate(classes):
-
-        # Getting marker
-        marker_shape = markers[i]
-        marker_color = colors[i]
-
-        roc_points, auc = compute_class_roc(class_id,
-                                            data["gt"],
-                                            data["pred"],
-                                            data["prob"],
-                                            thresholds)
-
-        # Create pivot
-        pivot = pd.DataFrame(roc_points, columns=["x", "y"])
-        pivot["thresholds"] = thresholds
-
-        legend_ = str(class_id) + " vs Rest (AUC=%0.4f)" % (auc)
-
-        plt.plot(
-            pivot.x,
-            pivot.y,
-            marker=marker_shape,
-            markersize=4,
-            color=marker_color,
-            clip_on=False,
-            label=legend_,
-            alpha=opacity,
-        )
-
-        # Changing alpha value in order to visualize other results
-        opacity -= 0.1
-
-    # Main diagonal
-    plt.plot([0, 1], [0, 1], color='navy', linestyle='--', label=None)
-
-    # Setting limits and labels
     plt.xlim([-0.05, 1.05])
     plt.ylim([-0.05, 1.05])
 
     plt.xlabel('False Positive Rate')
     plt.ylabel('True Positive Rate')
+    plt.title(f'AUC-ROC curve, AUC={auc:.4f}')
 
-    # Create handlers
-    handles, labels = plt.gca().get_legend_handles_labels()
-    by_label = dict(zip(labels, handles))
-    plt.legend(by_label.values(), by_label.keys(), loc="lower right")
+    plt.tight_layout()
+    plt.savefig(f'{fig_name}.png', format='png', dpi=300)
+    plt.close()
 
-    # Drawing and saving
-    plt.draw()
-    plt.savefig(fig_name + ".png", format='png', dpi=300)
+
+def plot_multiclass_auc_roc(tprs, fprs, aucs, fig_name, class_names):
+    plt.figure()
+
+    for i in range(len(class_names)):
+        plt.plot(fprs[i], tprs[i], linestyle="--", marker='o', markersize=2,
+                 lw=1, clip_on=False, label=f'{class_names[i]} (AUC={aucs[i]:.4f})')
+
+    plt.plot([0, 1], [0, 1], color='navy', linestyle='--')
+    plt.xlim([-0.05, 1.05])
+    plt.ylim([-0.05, 1.05])
+
+    plt.xlabel('False Positive Rate')
+    plt.ylabel('True Positive Rate')
+    plt.title('Multiclass AUROC Curve')
+
+    plt.legend(loc='lower right')
+    plt.tight_layout()
+    plt.savefig(f'{fig_name}.png', format='png', dpi=300)
     plt.close()
 
 
