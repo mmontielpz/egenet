@@ -6,64 +6,65 @@ import torch.nn as nn
 import pandas as pd
 import numpy as np
 
-from sklearn.metrics import confusion_matrix
+from sklearn.metrics import roc_curve, auc
 
 
 class Metrics:
 
-    def __init__(self):
+    def __init__(self, class_names):
 
-        self.gt = []
-        self.pred = []
+        self.tot_classes = len(class_names)
 
-        # self.thresholds = np.arange(0.0, 1.05, 0.05)
+        self.gt_values = []
+        self.logits_values = []
+        self.pred_values = []
+        self.prob_values = []
 
-    def add_samples(self, logits, targets):
+        self.cm = np.zeros((self.tot_classes, self.tot_classes), dtype=int)
+        self.sm = nn.Softmax(dim=0)
 
-        # Convert the gt labels tensor to a numpy array
-        targets = targets.cpu().detach().numpy()
-
-        # Get model prediction
-        pred = torch.softmax(logits, dim=1)
-
-        # Get model predicted classes
-        pred = torch.argmax(pred, dim=1)
-
-        # Convert the predicted probabilities tensor to a numpy array
-        pred = pred.cpu().detach().numpy()
-
-        # Save gt and predictions
-        self.gt += targets.tolist()
-        self.pred += pred.tolist()
-
-    def get_confusion_matrix(self, threshold=0.5):
-        gt_binary = np.array(self.gt)
-        pred_binary = np.array(self.pred) >= threshold
-
-        # Generate the confusion matrix
-        return confusion_matrix(gt_binary, pred_binary)
+        self.thresholds = np.arange(0.0, 1.05, 0.05)
 
     def get_cm_cases(self):
 
-        # Get confusion matrix
-        cm = self.get_confusion_matrix()
+        self.tp = np.diag(self.cm)
+        self.fp = self.cm.sum(axis=0) - self.tp
+        self.fn = self.cm.sum(axis=1) - self.tp
+        self.tn = self.cm.sum() - (self.tp + self.fp + self.fn)
 
-        self.tp = np.diag(cm)
-        self.fp = cm.sum(axis=0) - self.tp
-        self.fn = cm.sum(axis=1) - self.tp
-        self.tn = cm.sum() - (self.tp + self.fp + self.fn)
+    def add_samples(self, logits, targets):
 
-    def get_class_tp(self, class_idx):
-        return self.tp[class_idx]
+        # Iterate each sample of batch
+        for i in range(len(logits)):
 
-    def get_class_fp(self, class_idx):
-        return self.fp[class_idx]
+            # Get ground truth target
+            label = targets[i]
+            label = label.item()
 
-    def get_class_tn(self, class_idx):
-        return self.tn[class_idx]
+            # Get model prediction
+            prob_pred, pred = self.get_prediction(logits[i])
 
-    def get_class_fn(self, class_idx):
-        return self.fn[class_idx]
+            # Save actual and predicted values
+            self.gt_values.append(label)
+            self.logits_values.append(logits[i].detach().cpu().numpy())
+            self.pred_values.append(pred)
+            self.prob_values.append(prob_pred)
+
+            # Update confusion matrix
+            self.cm[label, pred] += 1
+
+    def get_prediction(self, logits, threshold=0.0):
+
+        # Get model prediction
+        probs = self.sm(logits)
+
+        # Get top prediction of output model
+        y_prob, y_pred = probs.topk(1)
+
+        if probs.requires_grad:
+            return probs.detach().numpy, y_pred
+        else:
+            return probs.cpu().numpy(), y_pred
 
     def compute_class_rec(self, class_idx):
         if self.tp[class_idx] == 0 and self.fn[class_idx] == 0:
@@ -102,18 +103,67 @@ class Metrics:
 
         return f1score
 
-    def compute_binary_class_ovr(self):
+    def get_auroc(self):
+        # Compute predicted probabilities for each class
+        logits = np.array(self.logits_values)
+        logits = torch.from_numpy(logits)
+        class_probs = self.sm(logits)
 
-        # Getting the number of classes
-        print(self.cm)
-        sys.exit()
+        # Convert the ground truth array to one-hot encoding
+        num_classes = np.max(self.gt_values) + 1
+        one_hot_gt = np.eye(num_classes)[self.gt_values]
 
-        # Derive binary classification tasks using OvR approach
-        # binary_tasks = []
-        # for i in range(num_classes):
+        # Initialize variables to store the false positive rate, true positive rate, and AUROC scores for each class
+        fpr = dict()
+        tpr = dict()
+        auroc = dict()
 
-            # Treat samples belonging to class i as positive, others as negative
-            # binary_task = np.zeros(confusion_matrix.shape)
-            # binary_task[i, :] = 1  # Set row i as positive samples
-            # binary_task[i, i] = 0  # Exclude true positives from negative samples
-            # binary_tasks.append(binary_task)
+        for class_idx in range(num_classes):
+
+            # Get the ground truth and predicted probabilities for the specific class
+            gt = one_hot_gt[:, class_idx]
+            probs = class_probs[:, class_idx]
+
+            # Sort the probabilities and ground truth in descending order
+            sorted_indices = np.argsort(-probs)
+            sorted_probs = probs[sorted_indices]
+            sorted_gt = gt[sorted_indices]
+
+            # Compute the number of positive samples
+            num_positives = np.sum(gt)
+
+            # Initialize variables to compute true positive and false positive counts
+            tp_count = 0
+            fp_count = 0
+
+            # Initialize variables to store false positive rate and true positive rate
+            fpr[class_idx] = []
+            tpr[class_idx] = []
+
+            # Iterate over the sorted probabilities to compute true positive and false positive counts
+            for i in range(len(sorted_probs)):
+                if sorted_gt[i] == 1:
+                    tp_count += 1
+                else:
+                    fp_count += 1
+
+                # Compute false positive rate and true positive rate
+                fpr_val = fp_count / (len(sorted_probs) - num_positives)
+                tpr_val = tp_count / num_positives
+
+                fpr[class_idx].append(fpr_val)
+                tpr[class_idx].append(tpr_val)
+
+            # Convert lists to arrays
+            fpr[class_idx] = np.array(fpr[class_idx])
+            tpr[class_idx] = np.array(tpr[class_idx])
+
+            # Compute the AUROC score for the specific class using the trapezoidal rule
+            auroc[class_idx] = np.trapz(tpr[class_idx], fpr[class_idx])
+
+        print(f'[DEBUG] FPR: {fpr[0]}')
+        print(f'[DEBUG] TPR: {tpr[0]}')
+        print(f'[DEBUG] auroc: {auroc[0]}')
+
+        # Compute the average AUROC score across all classes
+        average_auroc = np.mean(list(auroc.values()))

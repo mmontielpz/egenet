@@ -505,7 +505,7 @@ def one_epoch(params, mode):
     class_recs = []
 
     # Create Metrics object
-    metrics = Metrics()
+    metrics = Metrics(class_names)
 
     # Train
     if mode:
@@ -547,11 +547,6 @@ def one_epoch(params, mode):
 
         # Get cases (tp, fp, tn, fn)
         metrics.get_cm_cases()
-
-        # Debugging
-        cm = metrics.get_confusion_matrix()
-        print(f'[DEBUG] Confusion matrix (shape): {cm.shape}')
-        print(f'[DEBUG] Confusion matrix: {cm}')
 
         # Computing precision, recall, and f1-score per class
         for i in range(num_classes):
@@ -619,7 +614,7 @@ def one_epoch(params, mode):
                 # Getting batch loss
                 batch_loss += loss.item() * x.size(0)
 
-        # Get metrics object predictions
+        # Get cases (tp, fp, tn, fn)
         metrics.get_cm_cases()
 
         # Computing precision, recall, and f1-score per class
@@ -637,6 +632,9 @@ def one_epoch(params, mode):
             class_recs.append(class_rec)
             class_f1scores.append(class_f1score)
         print('\n')
+
+        metrics.get_auroc()
+        sys.exit()
 
         # Calculate epoch loss
         epoch_loss = batch_loss / len(dataloader.dataset)
