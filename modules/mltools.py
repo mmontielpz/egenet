@@ -633,9 +633,6 @@ def one_epoch(params, mode):
             class_f1scores.append(class_f1score)
         print('\n')
 
-        metrics.get_auroc()
-        sys.exit()
-
         # Calculate epoch loss
         epoch_loss = batch_loss / len(dataloader.dataset)
 

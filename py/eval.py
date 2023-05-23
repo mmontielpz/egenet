@@ -382,30 +382,18 @@ def get_results(cfg, logger):
 
     # General Accuracy
     metrics = test_metrics["metrics"]
-    print(metrics.cm)
-    sys.exit()
-
-    """
-    # General Accuracy
-    metrics = test_metrics["metrics"]
-    metrics.get_tot_cases()
-    acc = metrics.compute_tot_accuracy()
+    acc = metrics.compute_total_accuracy()
     acc = round(acc, 4)
     acc = acc * 100
 
     # Save general results
-    col_names = ['set', 'accuracy']
-    df_res = pd.DataFrame(columns=col_names)
-
-    # Append data
-    df_res = df_res.append(pd.DataFrame([["test", acc]],
-                                        columns=col_names), ignore_index=True)
+    acc_res = {"set": "test", "accuracy": acc}
 
     # Save general results
+    df_res = pd.DataFrame([acc_res])
     csv_metrics = results_name + "-generic-acc-res.csv"
     df_res.to_csv(csv_metrics)
     logger.info('General accuracy saved')
-    """
 
     # General Results
     gen_res = {}
@@ -414,20 +402,12 @@ def get_results(cfg, logger):
     gen_res["test"] = test_metrics["f1score"]
 
     # Save general results
-    col_names = ['set', 'f1-score']
-    df_res = pd.DataFrame(columns=col_names)
+    val_res = {"set": "valid", "f1-score": gen_res["valid"]}
+    df_res = pd.DataFrame([val_res])
 
-    # Append data
-    df_res = df_res.append(pd.DataFrame(
-        [["valid", gen_res["valid"]]],
-        columns=col_names), ignore_index=True)
+    test_res = {"set": "test", "f1-score": gen_res["test"]}
+    df_res = df_res.append(test_res, ignore_index=True)
 
-    # Append data
-    df_res = df_res.append(pd.DataFrame(
-        [["test", gen_res["test"]]],
-        columns=col_names), ignore_index=True)
-
-    # Save general results
     csv_metrics = results_name + "-gen-res-metrics.csv"
     df_res.to_csv(csv_metrics)
     logger.info('Generic results saved')
@@ -520,56 +500,19 @@ def get_results(cfg, logger):
     plot_clear()
     logger.info('Show batch saved')
 
-
     # Get top 5 majority and minority class samples
-    # minor_samples, major_samples = topk_samples(cfg, topk=4)
+    minor_samples, major_samples = topk_samples(cfg, topk=4)
 
-    # # Get minor and major class ids
-    # minor_classes = list(minor_samples.keys())
-    # print(minor_classes)
+    # Get minor and major class ids
+    minor_classes = list(minor_samples.keys())
 
-    # # Metrics tests
-    # # metrics.compute_class_roc(minor_classes[1], True)
-    # metrics = test_metrics["metrics"]
-    # # obvs = metrics.compute_multiclass_observations(minor_classes[1])
-    # obvs = metrics.compute_multiclass_observations()
-    # print(obvs.loc[obvs["class id"] == 1])
+    # Getting tprs, fprs and aurocs
+    auroc, tpr, fpr = metrics.get_auroc()
 
-    """
-    # Getting the minor class (class id 19)
-    minor_class = minor_classes[1]
-
-    # Getting the total observations of the minor class (tp, fp, tn, fn)
-    print()
-    print("[DEBUG] Class Observations")
-    print(f'[DEBUG] TP: {tp}')
-    print(f'[DEBUG] FP: {fp}')
-    print(f'[DEBUG] TN: {tn}')
-    print(f'[DEBUG] FN: {fn}')
-    print()
-
-    tot_tp = tp[minor_class, :]
-    tot_fp = fp[minor_class, :]
-    tot_tn = tn[minor_class, :]
-    tot_fn = fn[minor_class, :]
-
-    print()
-    print("[DEBUG] Minor Class Observations")
-    print(f'[DEBUG] TP: {tot_tp}')
-    print(f'[DEBUG] FP: {tot_fp}')
-    print(f'[DEBUG] TN: {tot_tn}')
-    print(f'[DEBUG] FN: {tot_fn}')
-    print()
-
-
-    # Setting data
-    thresholds = np.arange(0.0, 1.05, 0.05)
-
-    data = {
-        "gt": metrics.gt_values,
-        "pred": metrics.pred_values,
-        "prob": metrics.prob_values,
-    }
+    # Get minor tprs, fprs and aurocs
+    minor_tprs = [tpr.get(cls_id) for cls_id in minor_classes]
+    minor_fprs = [fpr.get(cls_id) for cls_id in minor_classes]
+    minor_aurocs = [auroc.get(cls_id) for cls_id in minor_classes]
 
     plot_cfg = {
         "font.family": "sans-serif",
@@ -588,19 +531,15 @@ def get_results(cfg, logger):
 
     plot_config(plot_cfg)
 
+    for idx in range(0, len(minor_classes)):
 
-     compute_class_roc(self, class_idx, debug=False):
+        # Get its aucroc, fprs and tprs
+        auc = minor_aurocs[idx]
+        tprs = minor_tprs[idx]
+        fprs = minor_fprs[idx]
 
-    for minor_class in minor_classes:
-
-        # Computing the roc points and auc value
-        roc_points, auc, debug_metrics = compute_class_roc(cfg.DATASET.NAME,
-                                                           minor_class,
-                                                           data["gt"],
-                                                           data["pred"],
-                                                           data["prob"],
-                                                           thresholds,
-                                                           True)
+        # Getting minor class id
+        minor_class = minor_classes[idx]
 
         # Getting class name
         class_name = map_class(cfg.DATASET.NAME, "id", minor_class)
@@ -609,26 +548,13 @@ def get_results(cfg, logger):
         class_name = class_name.replace(" ", "")
         class_name = class_name.replace("/", "")
 
-        print()
-        print(f'[DEBUG] TOTAL METRICS CLASS: {class_name}')
-        print(f'{debug_metrics}')
-        print()
-
-        print()
-        print("[DEBUG] ROC POINTS")
-        print(f'[DEBUG] Class Name: {class_name}')
-        print(f'[DEBUG] {roc_points}')
-        print()
-
         # Create figure name
         png_name = results_name + "-" + class_name + "-minor-auc-roc"
 
         # Plotting Individual Minority AUC-ROC Class curve
-        plot_class_auc_roc(roc_points, auc, png_name)
+        plot_class_auc_roc(tprs, fprs, auc, png_name)
         plot_clear()
         logger.info('Minority Class AUC-ROC curve saved')
-
-    """
 
 
 def main(args):

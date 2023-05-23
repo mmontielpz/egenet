@@ -119,7 +119,7 @@ def show_batch(samples, fig_name=None, ax=None):
     # Save img
     if fig_name:
         fig_name = str(fig_name)
-        plt.savefig(fig_name + "_batch.png", format='png', dpi=300)
+        plt.savefig(fig_name + "-batch.png", format='png', dpi=300)
     else:
         # Show Batch
         plt.show()
@@ -298,18 +298,14 @@ def plot_cm(dataset_name, cm, fig_name, num_classes, debug=True):
     plt.close()
 
 
-def plot_class_auc_roc(roc_points, auc, fig_name):
+def plot_class_auc_roc(tprs, fprs, auc, fig_name):
 
-    # Getting the tprs and fprs
-    fprs = [roc_point[0] for roc_point in roc_points]
-    tprs = [roc_point[1] for roc_point in roc_points]
-
-    plt.plot(fprs, tprs, linestyle="--", marker='o', markersize=4,
-             color='blue', lw=2, clip_on=False, label=None, alpha=1)
+    plt.plot(fprs, tprs, linestyle="--", marker='o', markersize=2,
+             color='blue', lw=1, clip_on=False, label=None, alpha=1)
     plt.plot([0, 1], [0, 1], color='navy', linestyle='--', label=None)
     plt.xlim([-0.05, 1.05])
     plt.ylim([-0.05, 1.05])
-    plt.fill_between(fprs, tprs, alpha=0.2, lw=2, color='darkblue')
+    plt.fill_between(fprs, tprs, alpha=0.2, lw=1, color='darkblue')
 
     plt.xlabel('False Positive Rate')
     plt.ylabel('True Positive Rate')

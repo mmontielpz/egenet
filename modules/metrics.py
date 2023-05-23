@@ -103,6 +103,24 @@ class Metrics:
 
         return f1score
 
+    def compute_class_accuracy(self, class_idx):
+        class_total = self.tp[class_idx] + self.fn[class_idx]
+        class_correct = self.tp[class_idx]
+
+        if class_total == 0:
+            return 0.0
+
+        accuracy = class_correct / class_total
+
+        return accuracy
+
+    def compute_total_accuracy(self):
+        total_samples = len(self.gt_values)
+        correct_predictions = np.sum(np.diag(self.cm))
+        total_accuracy = correct_predictions / total_samples
+
+        return total_accuracy
+
     def get_auroc(self):
         # Compute predicted probabilities for each class
         logits = np.array(self.logits_values)
@@ -161,9 +179,7 @@ class Metrics:
             # Compute the AUROC score for the specific class using the trapezoidal rule
             auroc[class_idx] = np.trapz(tpr[class_idx], fpr[class_idx])
 
-        print(f'[DEBUG] FPR: {fpr[0]}')
-        print(f'[DEBUG] TPR: {tpr[0]}')
-        print(f'[DEBUG] auroc: {auroc[0]}')
+        return auroc, tpr, fpr
 
         # Compute the average AUROC score across all classes
-        average_auroc = np.mean(list(auroc.values()))
+        # average_auroc = np.mean(list(auroc.values()))
