@@ -25,6 +25,9 @@ getcontext().prec = 4
 import sys
 def allocate_tensor(shape):
 
+    # Get the batch size
+    batch_size = shape[0]
+
     # calculate size of tensor in bytes
     tensor = torch.zeros(size=shape, dtype=torch.float32)
     element_size = tensor.element_size()
@@ -34,25 +37,47 @@ def allocate_tensor(shape):
     # For any tensor PyTorch Allocate at least 512 Bytes, so we round up to
     # a multiple of 512
     tensor_size = math.ceil(fact_memory_size / 512) * 512
-    print(f'[DEBUG] Estimated tensor size: {tensor_size}')
-    sys.exit()
-    # tensor_size *= 1800
+
+    # Convert bytes to MB
+    tensor_size /= 1e+6
+
+    # Convert MB to GB
+    tensor_size /= 1000
+
+    # Multiply by the batch size
+    tensor_size *= batch_size
 
     # get available memory
-    gc.collect()  # ensure memory is freed
     free_memory = torch.cuda.get_device_properties(0).total_memory - \
         torch.cuda.memory_allocated(0)
-    # free_memory = torch.cuda.max_memory_allocated() - \
-    #     torch.cuda.memory_allocated()
 
-    print(f"Size of tensor to be allocated: {tensor_size} bytes")
-    print(f"Free memory available: {free_memory} bytes")
+    # Convert bytes to MB
+    free_memory /= 1e+6
+
+    # Convert MB to GB
+    free_memory /= 1000
+
+    # SO and basic graphics
+    free_memory -= 0.75
+
+    # CUDA Context, CuDNN and other packages
+    free_memory -= 1.60
+
+    # Rounding
+    tensor_size = round(tensor_size, 2)
+    free_memory = round(free_memory, 2)
+
+    # Estimate real free memory
+    # free_memory -= tensor_size
+    print(f"Size of tensor to be allocated (after adjustment): {tensor_size} GB")
 
     if tensor_size > free_memory:
         print(f"[ERROR]: Not enough memory to allocate \
               tensor of shape {shape}")
+        print(f"Size of tensor to be allocated: {tensor_size} GB")
         return False
     else:
+        print(f"Free memory available: {free_memory} GB")
         return True
 
 
@@ -350,23 +375,27 @@ class Performance:
         # Set model to inference mode
         model = model.eval()
 
+        # Send model to gpu
+        model = model.to("cuda")
+        print("[DEBUG] Send model to GPU")
+
         # Create dummy input data tensor
         batch_size = 1
         tensor_shape = (batch_size, 3, 448, 448)
         tensor = torch.randn(tensor_shape)
 
-        # Send to cuda
-        tensor = tensor.to("cuda")
-        print(f'[DEBUG] First tensor batch size: {tensor.shape}')
-
         # Start time
         start_time = time.time()
 
         data = []
-        while time.time() - start_time < secs:
+        while time.time() - start_time < secs or batch_size >= 256:
 
             current_time = time.time()
             elapsed_time = current_time - start_time
+
+            # Send to cuda
+            tensor = tensor.to("cuda")
+            print(f'[DEBUG] Increased batch size to: {batch_size}')
 
             # Each 5 secs increase the batch size
             if elapsed_time > 5:
@@ -410,6 +439,9 @@ class Performance:
                 _ = model(tensor)
                 cu_end_time.record()
                 cuda.synchronize()
+
+                # Release memory
+                # torch.cuda.empty_cache()
 
                 # Estimate inference time
                 infer_time = round(cu_start_time.elapsed_time(cu_end_time), 2)

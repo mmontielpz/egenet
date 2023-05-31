@@ -150,7 +150,8 @@ def get_inferences(eval_type, samples, dataset_name, png_name):
         sample = (img, label)
 
         # Plot classification
-        plot_classification(sample, prediction, png_name + "-" + eval_type)
+        plot_classification(dataset_name, sample,
+                            prediction, png_name + "-" + eval_type)
         plot_clear()
 
 
@@ -324,13 +325,13 @@ def get_results(cfg, logger):
     logger.info('Train performance metrics saved')
 
     # Save losses
-    svg_file = results_name + "-train-eval-losses.png"
+    svg_file = results_name + "-train-eval-losses.svg"
     plot_curves(train_metrics, "loss", svg_file, debug=False)
     plot_clear()
     logger.info('Losses saved')
 
     # Save f1-scores
-    svg_file = results_name + "-train-eval-f1scores.png"
+    svg_file = results_name + "-train-eval-f1scores.svg"
     plot_curves(train_metrics, "f1score", svg_file, debug=False)
     plot_clear()
     logger.info('F1scores saved')
@@ -366,7 +367,7 @@ def get_results(cfg, logger):
 
     # Getting confusion matrix
     test_cm = test_metrics["metrics"].cm
-    svg_file = results_name + "-cm.png"
+    svg_file = results_name + "-cm.svg"
     plot_cm(cfg.DATASET.NAME, test_cm, svg_file,
             cfg.DATASET.NUM_CLASSES, debug=False)
     plot_clear()

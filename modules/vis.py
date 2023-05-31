@@ -8,6 +8,7 @@ import matplotlib.colors as mcolors
 import matplotlib.ticker as ticker
 
 from config import map_gtsrb_class_by_name
+from config import map_lisa_class_by_name
 from modules.utils import check_img, add_newline
 
 assert pathmagic
@@ -116,7 +117,7 @@ def show_batch(samples, fig_name=None, ax=None):
     # Save img
     if fig_name:
         fig_name = str(fig_name)
-        plt.savefig(fig_name + "-batch.png", format='png', dpi=300)
+        plt.savefig(fig_name + "-batch.svg", format='svg', dpi=300)
     else:
         # Show Batch
         plt.show()
@@ -154,7 +155,7 @@ def plot_class_distribution(class_samples, base_color, fig_name):
     plt.axhline(y=100, color='red', linestyle='--')
 
     plt.draw()
-    plt.savefig(fig_name + ".png", format='png', dpi=300)
+    plt.savefig(fig_name + ".svg", format='svg', dpi=300)
 
 
 def plot_curves(data, curve_type, fig_name, debug=True):
@@ -165,25 +166,42 @@ def plot_curves(data, curve_type, fig_name, debug=True):
         y_label = "Loss"
         loc_pos = 'upper right'
 
+        train_color = "#0652DD"
+        valid_color = "#FFA801"
+
+        # Getting train and valid curve values
+        train_curve = data["train_" + data_key]
+        valid_curve = data["valid_" + data_key]
+
+        train_last = f"{train_curve[-1]:.4e}"
+        valid_last = f"{valid_curve[-1]:.4e}"
+
     elif curve_type.lower() == "f1score":
         data_key = "f1scores"
         y_label = "F1-score"
         loc_pos = 'lower right'
 
-    train_curve = data["train_" + data_key]
-    valid_curve = data["valid_" + data_key]
+        train_color = "#800080"
+        valid_color = "#B8860B"
 
-    train_last = round(float(train_curve[-1]), 4)
-    valid_last = round(float(valid_curve[-1]), 4)
+        # Getting train and valid curve values
+        train_curve = data["train_" + data_key]
+        valid_curve = data["valid_" + data_key]
+
+        train_last = round(float(train_curve[-1]), 4)
+        valid_last = round(float(valid_curve[-1]), 4)
 
     epochs = range(1, len(train_curve) + 1)
 
+    # Plotting train curve
     plt.plot(epochs, train_curve,
              label='Train ' + y_label + ' = ' + str(train_last),
-             color="#0652DD", marker='o', markersize=4)
+             color=train_color, marker='o', markersize=4)
+
+    # Plotting valid curve
     plt.plot(epochs, valid_curve,
              label='Valid ' + y_label + ' = ' + str(valid_last),
-             color="#FFA801", marker='o', markersize=4)
+             color=valid_color, marker='o', markersize=4)
 
     plt.grid(True)
     plt.xlabel('Epoch')
@@ -192,7 +210,7 @@ def plot_curves(data, curve_type, fig_name, debug=True):
     plt.tight_layout()  # Improves spacing between subplots
 
     if fig_name:
-        plt.savefig(fig_name, format='png', dpi=300)
+        plt.savefig(fig_name, format='svg', dpi=300)
 
     if debug:
         plt.show()
@@ -200,7 +218,7 @@ def plot_curves(data, curve_type, fig_name, debug=True):
     plt.close(fig)
 
 
-def plot_classification(sample, prediction, fig_name, latex=False):
+def plot_classification(dataset_name, sample, prediction, fig_name):
 
     # Sets up our plot
     fig, ax = plt.subplots(1, 2, figsize=(15, 16),
@@ -210,7 +228,12 @@ def plot_classification(sample, prediction, fig_name, latex=False):
     img, title_ = sample
 
     # Map class id
-    class_id = map_gtsrb_class_by_name[title_]
+    if dataset_name.lower() == "gtsrb":
+        class_id = map_gtsrb_class_by_name[title_]
+    elif dataset_name.lower() == "lisac":
+        class_id = map_lisa_class_by_name[title_]
+    else:
+        raise ValueError(f'[ERROR] Not valid name of dataset: {dataset_name}')
 
     # Convert img tensor to numpy array
     img = np.array(img).astype(np.float32)
@@ -246,7 +269,7 @@ def plot_classification(sample, prediction, fig_name, latex=False):
         # Clean title
         title_ = title_.replace(" ", "").replace("(", "").replace(")", "").replace("/", "").lower()
 
-        plt.savefig(f'{fig_name}-{title_}-classification.png', format='png', dpi=300)
+        plt.savefig(f'{fig_name}-{title_}-classification.svg', format='svg', dpi=300)
     else:
         plt.show()
 
@@ -287,7 +310,7 @@ def plot_cm(dataset_name, cm, fig_name, num_classes, debug=True):
     ax.set_xticklabels(ax.get_xticklabels(), rotation=90)
 
     if fig_name:
-        plt.savefig(fig_name, format='png', dpi=300)
+        plt.savefig(fig_name, format='svg', dpi=300)
 
     if debug:
         plt.show()
@@ -311,7 +334,7 @@ def plot_class_auc_roc(tprs, fprs, auc, fig_name):
     plt.title(f'AUC-ROC curve, AUC={auc:.4f}')
 
     plt.tight_layout()
-    plt.savefig(f'{fig_name}.png', format='png', dpi=300)
+    plt.savefig(f'{fig_name}.svg', format='svg', dpi=300)
     plt.close()
 
 
@@ -332,7 +355,7 @@ def plot_multiclass_auc_roc(tprs, fprs, aucs, fig_name, class_names):
 
     plt.legend(loc='lower right')
     plt.tight_layout()
-    plt.savefig(f'{fig_name}.png', format='png', dpi=300)
+    plt.savefig(f'{fig_name}.svg', format='svg', dpi=300)
     plt.close()
 
 
