@@ -181,8 +181,9 @@ class Metrics:
             auroc[class_idx] = np.trapz(tpr[class_idx], fpr[class_idx])
 
         # Compute the average AUROC score across all classes
-        # average_auroc = np.mean(list(auroc.values()))
-        return auroc, tpr, fpr
+        mauroc = np.mean(list(auroc.values()))
+
+        return mauroc, tpr, fpr
 
     def rectangle_integration(self, x, y):
 

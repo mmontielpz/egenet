@@ -99,44 +99,40 @@ def test(cfg, logger):
 
     logger.info('Testing set up')
 
+    # Model validation
+    val_out = testing(params, val=True)
+
     # Model testing
     test_out = testing(params)
 
-    return test_out
+    return test_out, val_out
 
 
-def save_test_out(cfg, test_out, logger):
+def save_out(cfg, out, logger):
+
+    # Getting test and valid results
+    valid_out = out["val"]
+    test_out = out["test"]
 
     # Setting pickle name
-    pkl_name = cfg.DATASET.NAME.lower() + "x" + str(cfg.DATASET.IMAGE_SIZE) \
-        + "-test-res.pkl"
+    pkl_name = cfg.DATASET.NAME.lower() + "x" + str(cfg.DATASET.IMAGE_SIZE)
+    res_name = pkl_name + "-val-res.pkl"
+
     res_path = get_path("results")
-    pkl_file = res_path + pkl_name
+    pkl_file = res_path + res_name
+
+    # Saving valid results
+    pkl(pkl_file, valid_out, mode=True)
+    logger.info('Val output saved')
 
     # Saving test results
+    res_name = pkl_name + "-val-res.pkl"
+
+    res_path = get_path("results")
+    pkl_file = res_path + res_name
+
     pkl(pkl_file, test_out, mode=True)
     logger.info('Test output saved')
-
-
-def test_model(args, _logger):
-
-    # Cleaning memory
-    gc.collect()
-    cuda.empty_cache()
-
-    # Dataset configuration
-    cfg.DATASET.NAME = args.dataset_name
-    cfg.DATASET.NUM_CLASSES = get_num_classes(cfg.DATASET.NAME)
-    cfg.DATASET.SAMPLES_PER_CLASS = get_samples_per_class(args.dataset_name)
-
-    # Model configuration
-    cfg.MODEL.NAME = args.model_name
-
-    # Testing
-    test_out = test(cfg, _logger)
-
-    # Saving results
-    save_test_out(cfg, test_out, _logger)
 
 
 def main(args):
@@ -161,12 +157,15 @@ def main(args):
     # Model configuration
     cfg.MODEL.NAME = "egenet"
 
-    # Training
-    test_out = test(cfg, _logger)
+    # Validation/Testing
+    test_out, val_out = test(cfg, _logger)
     _logger.info('Test finished')
 
+    # Adding results
+    out = {"test": test_out, "val": val_out}
+
     # Saving results
-    save_test_out(cfg, test_out, _logger)
+    save_out(cfg, out, _logger)
     _logger.info('Results saved')
 
 

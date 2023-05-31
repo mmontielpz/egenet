@@ -839,10 +839,14 @@ def training(params):
     return dict_losses
 
 
-def testing(params):
+def testing(params, val=False):
 
     dataloaders = params["dataloaders"]
-    params["dataloader"] = dataloaders["test"]
+
+    if val:
+        params["dataloader"] = dataloaders["valid"]
+    else:
+        params["dataloader"] = dataloaders["test"]
 
     # Getting epoch metrics
     epoch_metrics = one_epoch(params, False)
@@ -851,7 +855,10 @@ def testing(params):
     loss = epoch_metrics["loss"]
     f1score = epoch_metrics["f1score"]
 
-    print(f'| Test Loss {math.ceil(loss * 10000) / 10000}| Macro F1-Score {f1score}\n')
+    if val:
+        print(f'| Val Loss {math.ceil(loss * 10000) / 10000}| Macro F1-Score {f1score}\n')
+    else:
+        print(f'| Test Loss {math.ceil(loss * 10000) / 10000}| Macro F1-Score {f1score}\n')
 
     return epoch_metrics
 

@@ -209,6 +209,9 @@ def get_macro_res(test, samples, eval_type="minor"):
         recs.append(rec)
         f1scores.append(f1score)
 
+    # Getting MAUROC
+    mauroc, _, _ = test.get_auroc()
+
     # Convert to np array
     acc = np.array(accs)
     prec = np.array(precs)
@@ -220,6 +223,7 @@ def get_macro_res(test, samples, eval_type="minor"):
     prec = np.mean(prec)
     rec = np.mean(rec)
     f1score = np.mean(f1score)
+    mauroc = np.mean(mauroc)
 
     # Rounding results
     acc = round(acc, 4)
@@ -227,6 +231,7 @@ def get_macro_res(test, samples, eval_type="minor"):
     prec = round(prec, 4)
     rec = round(rec, 4)
     f1score = round(f1score, 4)
+    mauroc = round(mauroc, 4)
 
     res = {}
 
@@ -234,6 +239,7 @@ def get_macro_res(test, samples, eval_type="minor"):
     res["prec"] = prec
     res["rec"] = rec
     res["f1score"] = f1score
+    res["mauroc"] = mauroc
 
     # Append data
     df_metrics = df_metrics.append(pd.DataFrame(
@@ -341,6 +347,11 @@ def get_results(cfg, logger):
     test_metrics = {}
     test_metrics = pkl(test_res, test_metrics, False)
 
+    # Reading valid results
+    val_res = results_name + "-val-res.pkl"
+    val_metrics = {}
+    val_metrics = pkl(val_res, val_metrics, False)
+
     if cfg.DATASET.NAME.lower() == "lisac":
         fig_size = [16, 16]
 
@@ -421,31 +432,58 @@ def get_results(cfg, logger):
     class_ids = list(class_id for class_id in range(num_classes))
     top_samples["all"] = class_ids
 
+    # TEST RESULTS
     # Getting all general results for test set
-    minor_res = get_macro_res(test_metrics["metrics"],
+    macro_res = get_macro_res(test_metrics["metrics"],
                               top_samples, eval_type="all")
 
-    # Save evaluation results
     csv_metrics = results_name + "-all-test-metrics.csv"
-    minor_res.to_csv(csv_metrics)
-    logger.info('All metrics saved')
+    macro_res.to_csv(csv_metrics)
+    logger.info('All TEST metrics saved')
 
     # Getting macro minor results
-    minor_res = get_macro_res(test_metrics["metrics"],
+    macro_res = get_macro_res(test_metrics["metrics"],
                               top_samples, eval_type="minor")
 
     # Save evaluation results
     csv_metrics = results_name + "-minor-test-metrics.csv"
-    minor_res.to_csv(csv_metrics)
-    logger.info('Minor metrics saved')
+    macro_res.to_csv(csv_metrics)
+    logger.info('Minor TEST metrics saved')
 
     # Getting macro major results
-    major_res = get_macro_res(test_metrics["metrics"],
+    macro_res = get_macro_res(test_metrics["metrics"],
                               top_samples, eval_type="major")
 
     # Save evaluation results
     csv_metrics = results_name + "-major-test-metrics.csv"
-    major_res.to_csv(csv_metrics)
+    macro_res.to_csv(csv_metrics)
+    logger.info('Major TEST metrics saved')
+
+    # VAL RESULTS
+    # Getting all general results for test set
+    macro_res = get_macro_res(val_metrics["metrics"],
+                              top_samples, eval_type="all")
+
+    csv_metrics = results_name + "-all-val-metrics.csv"
+    macro_res.to_csv(csv_metrics)
+    logger.info('All VAL metrics saved')
+
+    # Getting macro minor results
+    macro_res = get_macro_res(val_metrics["metrics"],
+                              top_samples, eval_type="minor")
+
+    # Save evaluation results
+    csv_metrics = results_name + "-minor-val-metrics.csv"
+    macro_res.to_csv(csv_metrics)
+    logger.info('Minor VAL metrics saved')
+
+    # Getting macro major results
+    macro_res = get_macro_res(val_metrics["metrics"],
+                              top_samples, eval_type="major")
+
+    # Save evaluation results
+    csv_metrics = results_name + "-major-val-metrics.csv"
+    macro_res.to_csv(csv_metrics)
     logger.info('Major metrics saved')
 
     plot_cfg = {
@@ -501,6 +539,7 @@ def get_results(cfg, logger):
     plot_clear()
     logger.info('Show batch saved')
 
+    """
     # Get top 5 majority and minority class samples
     minor_samples, major_samples = topk_samples(cfg, topk=4)
 
@@ -544,6 +583,7 @@ def get_results(cfg, logger):
                             png_name, class_names)
     plot_clear()
     logger.info('Multi-Class Minority AUROC curve saved')
+    """
 
 
 def main(args):
