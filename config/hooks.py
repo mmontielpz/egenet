@@ -138,7 +138,7 @@ class ModuleProfiler:
             # Formula (max pool) --> C_in x H_out x W_out x K_w x K_h x 2
 
             # Getting the shape of the input tensor (W_out x H_out)
-            output_dims = self.output[-2:].clone().detach()
+            output_dims = torch.tensor(self.output.shape[-2:][0])
 
             # Getting the input channels (C_in)
             in_channels = self.input.shape[1]
@@ -513,8 +513,12 @@ class ModuleProfiler:
             self.input_shape = self.module.in_features
             self.output_shape = self.module.out_features
         else:
-            self.input_shape = str(self.input.shape[-3]) + "x" + \
-                str(self.input.shape[-2]) + "x" + str(self.input.shape[-1])
+            if len(self.input.shape) > 3:
+                self.input_shape = str(self.input.shape[-3]) + "x" + \
+                    str(self.input.shape[-2]) + "x" + str(self.input.shape[-1])
+            else:
+                self.input_shape = str(self.input.shape[-2]) + "x" \
+                    + str(self.input.shape[-1])
 
         if self.name in ACT_FUNCS or self.name == 'linear':
 
@@ -545,8 +549,12 @@ class ModuleProfiler:
             if self.name == "adap_avg_pool":
                 self.s = 1
             else:
-                self.ks = list(self.module.kernel_size)
-                self.ks = str(self.ks[-2]) + "x" + str(self.ks[-1])
+                if not isinstance(self.module.kernel_size, int):
+                    self.ks = list(self.module.kernel_size)
+                    self.ks = str(self.ks[-2]) + "x" + str(self.ks[-1])
+                else:
+                    self.ks = str(self.module.kernel_size)
+
                 self.s = self.module.stride
 
         if self.name == "conv":

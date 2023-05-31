@@ -18,12 +18,10 @@ import torch.backends.cudnn as cudnn
 from config import cfg, hooks
 
 from modules.model import build_model
-from modules.mltools import load_ckp
+# from modules.mltools import load_ckp
 from modules.performance import Performance
 
-from modules.utils import (
-    pkl, _init_logger, get_path, set_model_cfg, get_num_classes
-)
+from modules.utils import _init_logger, get_path
 
 # Ignore noqa pep8
 assert pathmagic
@@ -34,44 +32,47 @@ cudnn.benchmark = True
 def read_model(cfg, logger):
 
     # Getting train path
-    train_path = get_path("train")
+    # train_path = get_path("train")
 
     # Check if custom model or state-of-the-art model
-    if cfg.MODEL.NAME == "egenet":
+    # if cfg.MODEL.NAME == "egenet":
 
-        # Get model name
-        model_name = cfg.DATASET.NAME.lower() + "-" + cfg.MODEL.NAME + "x" + \
-            str(cfg.DATASET.IMAGE_SIZE)
+    #     # Get model name
+    #     model_name = cfg.DATASET.NAME.lower() + "-" + cfg.MODEL.NAME + "x" + \
+    #         str(cfg.DATASET.IMAGE_SIZE)
 
-        # Read saved model configuration
-        saved_model_cfg = train_path + model_name + "-cfg.pkl"
-        saved_model_cfg = pkl(saved_model_cfg, {}, mode=False)
+    #     # Read saved model configuration
+    #     saved_model_cfg = train_path + model_name + "-cfg.pkl"
+    #     saved_model_cfg = pkl(saved_model_cfg, {}, mode=False)
 
-        # Load model configuration
-        cfg = set_model_cfg(saved_model_cfg, cfg)
-        logger.info('Model configuration loaded')
+    #     # Load model configuration
+    #     cfg = set_model_cfg(saved_model_cfg, cfg)
+    #     logger.info('Model configuration loaded')
 
     # Build model
     model = build_model(cfg)
     logger.info('Model built')
 
     # Check if custom model or state-of-the-art model
-    if cfg.MODEL.NAME == "egenet":
+    # if cfg.MODEL.NAME == "egenet":
 
-        # Loading model weights
-        ckp_model = train_path + model_name + ".pth"
+    #     # Loading model weights
+    #     ckp_model = train_path + model_name + ".pth"
 
-        ckp_cfg = {}
-        ckp_cfg["model_ckp"] = ckp_model
-        ckp_cfg["model"] = model
-        ckp_cfg["cfg"] = cfg
+    #     ckp_cfg = {}
+    #     ckp_cfg["model_ckp"] = ckp_model
+    #     ckp_cfg["model"] = model
+    #     ckp_cfg["cfg"] = cfg
 
-        # Load weights
-        model = load_ckp(ckp_cfg, mode=False)
-        logger.info('Model weights loaded')
+    #     # Load weights
+    #     model = load_ckp(ckp_cfg, mode=False)
+    #     logger.info('Model weights loaded')
 
     # Send model to device
     model = model.to(cfg.MODEL.DEVICE)
+
+    # Create model name
+    model_name = cfg.MODEL.NAME + "x" + str(cfg.DATASET.IMAGE_SIZE)
 
     return model, model_name
 
@@ -152,8 +153,7 @@ def main(args):
 
     # Dataset configuration
     cfg.MODEL.NAME = args.model_name
-    cfg.DATASET.NAME = args.dataset_name
-    cfg.DATASET.NUM_CLASSES = get_num_classes(cfg.DATASET.NAME)
+    cfg.DATASET.NUM_CLASSES = 43
 
     # Set benchmark configuration
     berk_cfg = {
@@ -186,9 +186,6 @@ def main(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-
-    parser.add_argument('--dataset_name', type=str, default='lisaC',
-                        help='Specify dataset name')
 
     parser.add_argument('--model_name', type=str, default='egenet',
                         help='Specify model name')
