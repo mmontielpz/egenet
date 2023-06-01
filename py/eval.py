@@ -124,6 +124,9 @@ def get_inferences(eval_type, samples, dataset_name, png_name):
     # Getting classes ids
     classes_ids = samples[eval_type]
 
+    # Save inferences
+    inference_results = []
+
     for class_id in classes_ids:
 
         # Get class name
@@ -149,9 +152,49 @@ def get_inferences(eval_type, samples, dataset_name, png_name):
         label = model.class_id_to_name[label.item()]
         sample = (img, label)
 
+        # Create plot name
+        plot_name = png_name + "-" + eval_type
+
+        # Compute means probs
+        max_prob = np.max(top_probs.cpu().numpy())
+
+        # Save results
+        results = [max_prob, sample, prediction, plot_name]
+
+        # Save complete results
+        inference_results.append(results)
+
+    # Extract all mean probs in order to map the results
+    probs = [result[0] for result in inference_results]
+
+    # Find best result
+    best_idxs = sorted(range(len(probs)),
+                       key=lambda i: probs[i], reverse=True)[:1]
+
+    # Find worst result
+    worst_idxs = sorted(range(len(probs)), key=lambda i: probs[i])[:1]
+
+    # Get top best and worst results
+    best_res = [inference_results[i] for i in best_idxs]
+    best_res[0][-1] += "-best-"
+
+    # Get top worst and best
+    worst_res = [inference_results[i] for i in worst_idxs]
+    worst_res[0][-1] += "-worst-"
+
+    # Merge results
+    results = best_res + worst_res
+
+    # Plot each one
+    for res in results:
+
+        # Extract results
+        sample = res[1]
+        prediction = res[2]
+        plot_name = res[-1]
+
         # Plot classification
-        plot_classification(dataset_name, sample,
-                            prediction, png_name + "-" + eval_type)
+        plot_classification(dataset_name, sample, prediction, plot_name)
         plot_clear()
 
 
@@ -168,18 +211,22 @@ def get_top_samples(dataset_name, num_samples=5):
     # Getting minor and major class samples
     minor_classes, major_classes = get_major_minor_classes(class_samples,
                                                            num_samples)
+
+    all_classes = {k: class_samples[k] for k in list(class_samples)}
+
     # top samples
     top_samples = {}
 
     top_samples["minor"] = minor_classes
     top_samples["major"] = major_classes
+    top_samples["all"] = all_classes
 
     return top_samples
 
 
 def get_macro_res(test, samples, eval_type="minor"):
 
-    col_names = [eval_type, 'accuracy', 'f1-score', 'prec', 'rec']
+    col_names = [eval_type, 'accuracy', 'mauroc', 'f1-score', 'prec', 'rec']
     df_metrics = pd.DataFrame(columns=col_names)
 
     if eval_type.lower() != "all":
@@ -243,7 +290,7 @@ def get_macro_res(test, samples, eval_type="minor"):
 
     # Append data
     df_metrics = df_metrics.append(pd.DataFrame(
-        [[eval_type, acc, f1score, prec, rec]],
+        [[eval_type, acc, mauroc, f1score, prec, rec]],
         columns=col_names), ignore_index=True)
 
     return df_metrics
@@ -505,8 +552,16 @@ def get_results(cfg, logger):
     plot_config(plot_cfg)
 
     # Inference Classification
+    get_inferences("all", top_samples, cfg.DATASET.NAME, results_name)
+    logger.info('All inferences saved')
+
+    # Inference Classification
     get_inferences("minor", top_samples, cfg.DATASET.NAME, results_name)
     logger.info('Minor inferences saved')
+
+    # Inference Classification
+    get_inferences("major", top_samples, cfg.DATASET.NAME, results_name)
+    logger.info('Major inferences saved')
 
     plot_cfg = {
         "font.family": "sans-serif",

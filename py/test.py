@@ -126,7 +126,7 @@ def save_out(cfg, out, logger):
     logger.info('Val output saved')
 
     # Saving test results
-    res_name = pkl_name + "-val-res.pkl"
+    res_name = pkl_name + "-test-res.pkl"
 
     res_path = get_path("results")
     pkl_file = res_path + res_name

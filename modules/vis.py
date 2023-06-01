@@ -257,6 +257,9 @@ def plot_classification(dataset_name, sample, prediction, fig_name):
     ax[1].barh(np.arange(1, len(top_probs) + 1, 1), top_probs,
                color="#FFA801", height=0.25)
     ax[1].set_yticks(np.arange(1, len(top_labels) + 1, 1))
+
+    # Add probs to labels
+    top_labels = [top_labels[i] + "\n" + "(" + str(top_probs[i]) + "%)" for i in range(min(len(top_labels), len(top_probs)))]
     ax[1].set_yticklabels(top_labels)
 
     # Set x-axis labels as percentages
