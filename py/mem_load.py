@@ -113,7 +113,7 @@ def tegrastats_query(device, secs):
 
                 # Collection memory data
                 mem = [ram_memory, swap_memory, used_memory,
-                       tot_memory, load_memory]
+                       tot_memory, load_memory, 0.0]
 
             # Saving memory data
             data.append(mem)
@@ -145,7 +145,6 @@ def main(args):
     tot_mem = [x[3] for x in res]
     load_mem = [x[4] for x in res]
     gpu_util = [x[5] for x in res]
-    print(gpu_util)
 
     ram = compute_avg(ram)
     swap = compute_avg(swap)
