@@ -26,18 +26,16 @@ class TSDataset(Dataset):
         self.annotations = annotations
         self.root_path = root_path
         self.transform = transform
+        self.classes = annotations["label"].unique()
+        self.num_classes = len(self.classes)
 
     def data_transformation(self, idx, img, label=None):
 
         if isinstance(self.transform, transforms.Compose):
-
-            # Check if is numpy array
-            if isinstance(img, np.ndarray):
-                img = Image.fromarray(img)
-
             img = self.transform(img)
 
         else:
+            img = np.asarray(img).astype(np.float32)
             img = self.transform(image=img)['image']
 
         # Convert label class to torch tensor
@@ -76,8 +74,7 @@ class TSDataset(Dataset):
             class_id = map_class(self.dataset_name, "name", idx)
 
             # Get all class samples by class id
-            class_samples = \
-                self.annotations.loc[self.annotations["label"] == class_id]
+            class_samples = self.annotations.loc[self.annotations["label"] == class_id]
 
             # Shuffling class samples
             class_samples = class_samples.sample(frac=1)
@@ -96,10 +93,7 @@ class TSDataset(Dataset):
         # Load img
         img = Image.open(filename).convert('RGB')
 
-        # Convert PIL fmt to np array fmt
-        np_img = np.asarray(img).astype(np.float32)
-
-        return np_img, label
+        return img, label
 
     def get_item_by_class(self, class_name):
 

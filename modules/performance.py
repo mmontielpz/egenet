@@ -338,7 +338,7 @@ class Performance:
 
         # Create transformation
         data_transform = transforms.Compose([
-            transforms.Resize((img_size[0], img_size[1])),
+            transforms.Resize((img_size, img_size)),
             transforms.ToTensor(),
             transforms.Normalize(
                 mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
@@ -482,7 +482,8 @@ class Performance:
             # Counting runs
             run += 1
 
-            print(f'[INFO] Run {run} of {self.max_runs}')
+            time.sleep(1)
+            print(f'[INFO] Run {run} of {max_runs}')
 
         print("[INFO] All runs are over!!!")
 
