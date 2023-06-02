@@ -256,6 +256,9 @@ def get_macro_res(test, samples, eval_type="minor"):
         recs.append(rec)
         f1scores.append(f1score)
 
+    # Getting class accs
+    class_accs = [round(acc, 4) for acc in accs]
+
     # Getting MAUROC
     mauroc, _, _ = test.get_auroc()
 
@@ -282,6 +285,7 @@ def get_macro_res(test, samples, eval_type="minor"):
 
     res = {}
 
+    res["class_accs"] = class_accs
     res["acc"] = acc
     res["prec"] = prec
     res["rec"] = rec
@@ -293,7 +297,7 @@ def get_macro_res(test, samples, eval_type="minor"):
         [[eval_type, acc, mauroc, f1score, prec, rec]],
         columns=col_names), ignore_index=True)
 
-    return df_metrics
+    return df_metrics, class_accs
 
 
 def get_results(cfg, logger):
@@ -481,16 +485,26 @@ def get_results(cfg, logger):
 
     # TEST RESULTS
     # Getting all general results for test set
-    macro_res = get_macro_res(test_metrics["metrics"],
-                              top_samples, eval_type="all")
+    macro_res, class_accs = get_macro_res(test_metrics["metrics"],
+                                          top_samples, eval_type="all")
+
+    res_accs = results_name + "-test-class-accs.txt"
+
+    # Open the file in write mode
+    with open(res_accs, 'w') as file:
+        # Iterate over the accuracies and write each one to a new line in the file
+        for accuracy in class_accs:
+            file.write(str(accuracy) + '\n')
+
+    logger.info('All TEST class accuracies saved')
 
     csv_metrics = results_name + "-all-test-metrics.csv"
     macro_res.to_csv(csv_metrics)
     logger.info('All TEST metrics saved')
 
     # Getting macro minor results
-    macro_res = get_macro_res(test_metrics["metrics"],
-                              top_samples, eval_type="minor")
+    macro_res, _ = get_macro_res(test_metrics["metrics"],
+                                 top_samples, eval_type="minor")
 
     # Save evaluation results
     csv_metrics = results_name + "-minor-test-metrics.csv"
@@ -498,8 +512,8 @@ def get_results(cfg, logger):
     logger.info('Minor TEST metrics saved')
 
     # Getting macro major results
-    macro_res = get_macro_res(test_metrics["metrics"],
-                              top_samples, eval_type="major")
+    macro_res, _ = get_macro_res(test_metrics["metrics"],
+                                 top_samples, eval_type="major")
 
     # Save evaluation results
     csv_metrics = results_name + "-major-test-metrics.csv"
@@ -508,16 +522,16 @@ def get_results(cfg, logger):
 
     # VAL RESULTS
     # Getting all general results for test set
-    macro_res = get_macro_res(val_metrics["metrics"],
-                              top_samples, eval_type="all")
+    macro_res, _ = get_macro_res(val_metrics["metrics"],
+                                 top_samples, eval_type="all")
 
     csv_metrics = results_name + "-all-val-metrics.csv"
     macro_res.to_csv(csv_metrics)
     logger.info('All VAL metrics saved')
 
     # Getting macro minor results
-    macro_res = get_macro_res(val_metrics["metrics"],
-                              top_samples, eval_type="minor")
+    macro_res, _ = get_macro_res(val_metrics["metrics"],
+                                 top_samples, eval_type="minor")
 
     # Save evaluation results
     csv_metrics = results_name + "-minor-val-metrics.csv"
@@ -525,8 +539,8 @@ def get_results(cfg, logger):
     logger.info('Minor VAL metrics saved')
 
     # Getting macro major results
-    macro_res = get_macro_res(val_metrics["metrics"],
-                              top_samples, eval_type="major")
+    macro_res, _ = get_macro_res(val_metrics["metrics"],
+                                 top_samples, eval_type="major")
 
     # Save evaluation results
     csv_metrics = results_name + "-major-val-metrics.csv"

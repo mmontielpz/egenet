@@ -139,3 +139,4 @@ train/
 *.pkl
 *.svg
 *.png
+*.txt
