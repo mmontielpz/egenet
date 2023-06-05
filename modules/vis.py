@@ -146,10 +146,20 @@ def plot_class_distribution(class_samples, base_color, fig_name):
     palette = generate_custom_color_palette(base_color, len(class_samples),
                                             opacity=1.0)
 
+    font_size = 24
+    fig_size_w = 12
+    fig_size_h = 10
+    label_size = 20
+
     # Plot the class distribution
+    plt.figure(figsize=(fig_size_w, fig_size_h))
     plt.bar(class_samples.keys(), class_samples.values(), color=palette)
-    plt.xlabel('Class Labels')
-    plt.ylabel('Number of Samples')
+    plt.xlabel('Class Labels', fontsize=font_size)
+    plt.ylabel('Number of Samples', fontsize=font_size)
+
+    plt.tick_params(axis='both', which='major',
+                    labelsize=label_size, size=12, pad=16)
+    plt.grid(True)
 
     # Plot red dashed line at y=100
     plt.axhline(y=100, color='red', linestyle='--')
@@ -193,6 +203,15 @@ def plot_curves(data, curve_type, fig_name, debug=True):
 
     epochs = range(1, len(train_curve) + 1)
 
+    font_size = 24
+    fig_size_w = 12
+    fig_size_h = 10
+    label_size = 20
+    legend_size = 22
+
+    # Plot the class distribution
+    plt.figure(figsize=(fig_size_w, fig_size_h))
+
     # Plotting train curve
     plt.plot(epochs, train_curve,
              label='Train ' + y_label + ' = ' + str(train_last),
@@ -204,9 +223,13 @@ def plot_curves(data, curve_type, fig_name, debug=True):
              color=valid_color, marker='o', markersize=4)
 
     plt.grid(True)
-    plt.xlabel('Epoch')
-    plt.ylabel(y_label)
-    plt.legend(loc=loc_pos)
+
+    plt.tick_params(axis='both', which='major',
+                    labelsize=label_size, size=12, pad=16)
+
+    plt.xlabel('Epoch', fontsize=font_size)
+    plt.ylabel(y_label, fontsize=font_size)
+    plt.legend(loc=loc_pos, fontsize=legend_size)
     plt.tight_layout()  # Improves spacing between subplots
 
     if fig_name:
@@ -281,44 +304,61 @@ def plot_classification(dataset_name, sample, prediction, fig_name):
 
 def plot_cm(dataset_name, cm, fig_name, num_classes, debug=True):
 
-    if dataset_name.lower() == "lisac":
-        font_size = 5
-        scale_base = 0.05
-    elif dataset_name.lower() == "gtsrb":
-        font_size = 2.5
-        scale_base = 0.015
-    else:
-        raise ValueError(f"The dataset name: {dataset_name} doesn't exists!")
+    # Determine the number of rows and columns for subplots
+    num_rows = 7
+    num_cols = 7
 
-    # Get font scale
-    scale_ratio = num_classes * scale_base
-    scale_ratio = round(scale_ratio, 2)
+    # Determine the number of rows and columns for subplots
+    num_classes = cm.shape[0]
+    num_rows = int(np.sqrt(num_classes))
+    num_cols = int(np.ceil(num_classes / num_rows))
 
-    sns.set(font_scale=scale_ratio)
+    # Reshape the confusion matrix
+    cm = cm.reshape(num_rows, -1, num_cols, -1).sum(axis=(1, 3))
 
-    # Create heatmap
-    ax = sns.heatmap(
-        cm,
-        annot=True,
-        cmap="Blues",
-        fmt="d",
-        square=True,
-        linewidths=0.5,
-        annot_kws={"fontsize": font_size,
-                   "fontweight": "normal", "fontfamily": "sans-serif"}
-    )
-    ax.set_xlabel("Predicted Class")
-    ax.set_ylabel("Actual Class")
-    ax.set_yticklabels(ax.get_yticklabels(), rotation=360)
-    ax.set_xticklabels(ax.get_xticklabels(), rotation=90)
+    # Create subplots
+    fig, axes = plt.subplots(7, 7, figsize=(12, 12))
 
-    if fig_name:
-        plt.savefig(fig_name, format='svg', dpi=300)
+    # Flatten the axes array to easily iterate over subplots
+    axes = axes.flatten()
 
-    if debug:
-        plt.show()
+    # Loop over each class
+    for i in range(num_classes):
 
-    plt.close()
+        ax = axes[i]
+
+        # Create heatmap for the current class
+        im = ax.imshow(cm[i], cmap="Blues")
+
+        # Set labels and tick parameters
+        ax.set_title(f"Class {i+1}")
+        ax.set_xticks(np.arange(num_classes))
+        ax.set_yticks(np.arange(num_classes))
+        ax.set_xticklabels(np.arange(1, num_classes+1), fontsize=5, rotation=45)
+        ax.set_yticklabels(np.arange(1, num_classes+1), fontsize=5)
+        ax.set_xlabel("Predicted Class")
+        ax.set_ylabel("Actual Class")
+
+        # ax.set_xlabel("Predicted Class", fontsize=font_size)
+        # ax.set_ylabel("Actual Class", fontsize=font_size)
+        # ax.set_yticklabels(ax.get_yticklabels(), rotation=360, fontsize=font_size)
+        # ax.set_xticklabels(ax.get_xticklabels(), rotation=90, fontsize=font_size)
+        # ax.tick_params(axis='both', which='both', length=0)  # Remove tick marks
+
+        # Add colorbar to the last subplot
+        if i == num_classes - 1:
+            cbar = fig.colorbar(im, ax=axes[i], fraction=0.046, pad=0.04)
+            cbar.ax.tick_params(labelsize=5)
+
+        # Set the font size for text elements
+        for text in im.texts:
+            text.set_fontsize(5)
+
+    # Adjust spacing between subplots
+    fig.tight_layout()
+
+    # Save or show the figure
+    plt.savefig(fig_name, format='svg', dpi=300)
 
 
 def plot_class_auc_roc(tprs, fprs, auc, fig_name):

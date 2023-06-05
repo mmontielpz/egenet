@@ -2,6 +2,7 @@
 Script to evaluate model test results of Traffic Sign Dataset
 '''
 
+
 import pathmagic
 
 import os
@@ -16,7 +17,7 @@ import numpy as np
 import pandas as pd
 import torch.cuda as cuda
 
-from config import cfg, map_class
+from config import cfg
 
 from modules.model import build_model
 
@@ -31,12 +32,11 @@ from modules.utils import (
 
 from modules.mltools import (
     predict, inv_norm, load_dataset, load_dataloaders, load_ckp,
-    topk_samples, compute_topn_accuracy, get_random_samples
+    compute_topn_accuracy, get_random_samples
 )
 
 from modules.vis import (
-    plot_config, plot_curves, plot_cm, plot_classification,
-    show_batch, plot_clear, plot_multiclass_auc_roc
+    plot_curves, plot_cm, plot_classification, show_batch, plot_clear,
 )
 
 # Ignore noqa pep8
@@ -302,23 +302,6 @@ def get_macro_res(test, samples, eval_type="minor"):
 
 def get_results(cfg, logger):
 
-    plot_cfg = {
-        "font.family": "sans-serif",
-        "font.weight": "normal",
-        "axes.labelweight": "normal",
-        "lines.markersize": 2,
-        "axes.labelsize": 16,
-        "xtick.labelsize": 16,
-        "ytick.labelsize": 16,
-        "legend.fontsize": 16,
-        "legend.title_fontsize": 16,
-        "text.usetex": False,
-        "figure.figsize": [8, 8],
-        "figure.dpi": 300,
-    }
-
-    plot_config(plot_cfg)
-
     # Getting main paths
     train_path = get_path('train')
     res_path = get_path('results')
@@ -403,30 +386,6 @@ def get_results(cfg, logger):
     val_metrics = {}
     val_metrics = pkl(val_res, val_metrics, False)
 
-    if cfg.DATASET.NAME.lower() == "lisac":
-        fig_size = [16, 16]
-
-    elif cfg.DATASET.NAME.lower() == "gtsrb":
-        fig_size = [8, 8]
-
-    else:
-        raise ValueError(f"The dataset name {cfg.DATASET.NAME} doesn't exists")
-
-    plot_cfg = {
-        "font.family": "sans-serif",
-        "font.weight": "normal",
-        "axes.labelweight": "normal",
-        "lines.markersize": 2,
-        "axes.labelsize": 12,
-        "xtick.labelsize": 12,
-        "ytick.labelsize": 12,
-        "legend.fontsize": 12,
-        "legend.title_fontsize": 12,
-        "text.usetex": False,
-        "figure.figsize": fig_size,
-        "figure.dpi": 300,
-    }
-
     # Getting confusion matrix
     test_cm = test_metrics["metrics"].cm
     svg_file = results_name + "-cm.svg"
@@ -492,7 +451,9 @@ def get_results(cfg, logger):
 
     # Open the file in write mode
     with open(res_accs, 'w') as file:
-        # Iterate over the accuracies and write each one to a new line in the file
+
+        # Iterate over the accuracies and write each one to a new line in the
+        # file
         for accuracy in class_accs:
             file.write(str(accuracy) + '\n')
 
@@ -547,24 +508,6 @@ def get_results(cfg, logger):
     macro_res.to_csv(csv_metrics)
     logger.info('Major metrics saved')
 
-    plot_cfg = {
-        "font.family": "sans-serif",
-        "font.weight": "normal",
-        "axes.labelweight": "normal",
-        "lines.markersize": 2,
-        "axes.labelsize": 16,
-        "xtick.labelsize": 16,
-        "ytick.labelsize": 16,
-        "legend.fontsize": 16,
-        "legend.title_fontsize": 24,
-        "text.usetex": False,
-        # "figure.figsize": [8, 8],
-        "figure.figsize": [22, 22],
-        "figure.dpi": 300,
-    }
-
-    plot_config(plot_cfg)
-
     # Inference Classification
     get_inferences("all", top_samples, cfg.DATASET.NAME, results_name)
     logger.info('All inferences saved')
@@ -576,24 +519,6 @@ def get_results(cfg, logger):
     # Inference Classification
     get_inferences("major", top_samples, cfg.DATASET.NAME, results_name)
     logger.info('Major inferences saved')
-
-    plot_cfg = {
-        "font.family": "sans-serif",
-        "font.weight": "normal",
-        "axes.labelweight": "normal",
-        "lines.markersize": 2,
-        "axes.labelsize": 16,
-        "xtick.labelsize": 16,
-        "ytick.labelsize": 16,
-        "legend.fontsize": 16,
-        "legend.title_fontsize": 18,
-        "text.usetex": False,
-        # "figure.figsize": [8, 8],
-        "figure.figsize": [24, 24],
-        "figure.dpi": 96,
-    }
-
-    plot_config(plot_cfg)
 
     # Load dataset
     datasets = load_dataset(cfg)

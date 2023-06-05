@@ -11,7 +11,7 @@ import argparse
 import pandas as pd
 
 from modules.utils import _init_logger, get_path, count_samples
-from modules.vis import plot_config, plot_clear, plot_class_distribution
+from modules.vis import plot_clear, plot_class_distribution
 
 # Ignore noqa pep8
 assert pathmagic
@@ -167,34 +167,14 @@ def main(args):
     # Plot classes distribution
     png_name = get_path('results') + dataset_name + "-class-dist"
 
-    # Setting plot configuration
     if dataset_name == 'lisaC':
-        fig_size = [8, 18]
         base_color = "#0652DD"
 
     elif dataset_name == 'gtsrb':
-        fig_size = [8, 34]
         base_color = "#EA2027"
 
     else:
         raise ValueError(f"The {dataset_name} dataset name doesn't exists")
-
-    plot_cfg = {
-        "font.family": "sans-serif",
-        "font.weight": "normal",
-        "axes.labelweight": "normal",
-        "lines.markersize": 2,
-        "axes.labelsize": 12,
-        "xtick.labelsize": 12,
-        "ytick.labelsize": 12,
-        "legend.fontsize": 12,
-        "legend.title_fontsize": 12,
-        "text.usetex": True,
-        "figure.figsize": fig_size,
-        "figure.dpi": 300,
-    }
-
-    plot_config(plot_cfg)
 
     plot_class_distribution(class_samples, base_color, png_name)
     plot_clear()
