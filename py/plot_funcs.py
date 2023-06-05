@@ -1,5 +1,4 @@
 import pathmagic
-
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -11,6 +10,11 @@ assert pathmagic
 res_path = get_path('results')
 fig_name = res_path + "tanh.svg"
 
+font_size = 24
+fig_size_w = 12
+fig_size_h = 10
+label_size = 20
+
 # Define the range of x values
 x = np.linspace(-10, 10, 100)
 
@@ -20,15 +24,16 @@ y_sigmoid = 1 / (1 + np.exp(-x))
 y_relu = np.maximum(0, x)
 
 # Plotting the tanh activation function
-plt.figure(figsize=(8, 6))
-plt.plot(x, y_tanh, label='tanh')
-plt.xlabel('x')
-plt.ylabel('f(x)')
-# plt.title('Tanh Activation Function')
-plt.legend()
+plt.figure(figsize=(fig_size_w, fig_size_h))
+plt.plot(x, y_tanh)
+plt.xlabel('x', fontsize=font_size)
+plt.ylabel('f(x)', fontsize=font_size)
+# plt.legend()
+
+plt.tick_params(axis='both', which='major', labelsize=label_size, size=12)
+
 plt.grid(True)
 plt.savefig(fig_name, format='svg', dpi=300)
-# plt.savefig('tanh_activation.png')
 
 plt.figure().clear()
 plt.close()
@@ -38,12 +43,15 @@ plt.clf()
 # Plotting the sigmoid activation function
 fig_name = res_path + "sigmoid.svg"
 
-plt.figure(figsize=(8, 6))
-plt.plot(x, y_sigmoid, label='sigmoid')
-plt.xlabel('x')
-plt.ylabel('f(x)')
-# plt.title('Sigmoid Activation Function')
-plt.legend()
+plt.figure(figsize=(fig_size_w, fig_size_h))
+plt.plot(x, y_sigmoid)
+plt.xlabel('x', fontsize=font_size)
+plt.ylabel('f(x)', fontsize=font_size)
+# plt.legend()
+
+# Increase the size of ticks
+plt.tick_params(axis='both', which='major', labelsize=label_size, size=12)
+
 plt.grid(True)
 plt.savefig(fig_name, format='svg', dpi=300)
 
@@ -55,12 +63,14 @@ plt.clf()
 # Plotting the ReLU activation function
 fig_name = res_path + "relu.svg"
 
-plt.figure(figsize=(8, 6))
-plt.plot(x, y_relu, label='ReLU')
-plt.xlabel('x')
-plt.ylabel('f(x)')
-# plt.title('ReLU Activation Function')
-plt.legend()
+plt.figure(figsize=(fig_size_w, fig_size_h))
+plt.plot(x, y_relu)
+plt.xlabel('x', fontsize=font_size)
+plt.ylabel('f(x)', fontsize=font_size)
+# plt.legend()
+
+plt.tick_params(axis='both', which='major', labelsize=label_size, size=12)
+
 plt.grid(True)
 plt.savefig(fig_name, format='svg', dpi=300)
 
