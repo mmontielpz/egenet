@@ -1,8 +1,9 @@
 import pathmagic
 
 import numpy as np
+import pandas as pd
 
-import seaborn as sns
+import seaborn as sn
 import matplotlib.pyplot as plt
 import matplotlib.colors as mcolors
 import matplotlib.ticker as ticker
@@ -19,9 +20,9 @@ def plot_config(plot_cfg=None):
     Function to set plotting configuration
     """
 
-    sns.set_theme()
-    sns.despine()
-    sns.set_context("paper")
+    sn.set_theme()
+    sn.despine()
+    sn.set_context("paper")
     plt.tight_layout()
 
     # For check params
@@ -302,63 +303,30 @@ def plot_classification(dataset_name, sample, prediction, fig_name):
     plt.close(fig)
 
 
-def plot_cm(dataset_name, cm, fig_name, num_classes, debug=True):
+def plot_cm(dataset_name, cm, fig_name, num_classes, debug=False):
 
-    # Determine the number of rows and columns for subplots
-    num_rows = 7
-    num_cols = 7
+    font_size = 24
+    fig_size_w = 24
+    fig_size_h = 24
+    label_size = 20
 
-    # Determine the number of rows and columns for subplots
-    num_classes = cm.shape[0]
-    num_rows = int(np.sqrt(num_classes))
-    num_cols = int(np.ceil(num_classes / num_rows))
+    # Plot the class distribution
+    plt.figure(figsize=(fig_size_w, fig_size_h))
+    plt.xlabel('Predicted Classes', fontsize=font_size)
+    plt.ylabel('Actual Classes', fontsize=font_size)
 
-    # Reshape the confusion matrix
-    cm = cm.reshape(num_rows, -1, num_cols, -1).sum(axis=(1, 3))
+    plt.tick_params(axis='both', which='major',
+                    labelsize=label_size, size=12, pad=16)
+    plt.grid(True)
 
-    # Create subplots
-    fig, axes = plt.subplots(7, 7, figsize=(12, 12))
+    df_cm = pd.DataFrame(cm, range(num_classes), range(num_classes))
 
-    # Flatten the axes array to easily iterate over subplots
-    axes = axes.flatten()
-
-    # Loop over each class
-    for i in range(num_classes):
-
-        ax = axes[i]
-
-        # Create heatmap for the current class
-        im = ax.imshow(cm[i], cmap="Blues")
-
-        # Set labels and tick parameters
-        ax.set_title(f"Class {i+1}")
-        ax.set_xticks(np.arange(num_classes))
-        ax.set_yticks(np.arange(num_classes))
-        ax.set_xticklabels(np.arange(1, num_classes+1), fontsize=5, rotation=45)
-        ax.set_yticklabels(np.arange(1, num_classes+1), fontsize=5)
-        ax.set_xlabel("Predicted Class")
-        ax.set_ylabel("Actual Class")
-
-        # ax.set_xlabel("Predicted Class", fontsize=font_size)
-        # ax.set_ylabel("Actual Class", fontsize=font_size)
-        # ax.set_yticklabels(ax.get_yticklabels(), rotation=360, fontsize=font_size)
-        # ax.set_xticklabels(ax.get_xticklabels(), rotation=90, fontsize=font_size)
-        # ax.tick_params(axis='both', which='both', length=0)  # Remove tick marks
-
-        # Add colorbar to the last subplot
-        if i == num_classes - 1:
-            cbar = fig.colorbar(im, ax=axes[i], fraction=0.046, pad=0.04)
-            cbar.ax.tick_params(labelsize=5)
-
-        # Set the font size for text elements
-        for text in im.texts:
-            text.set_fontsize(5)
-
-    # Adjust spacing between subplots
-    fig.tight_layout()
+    sn.set(font_scale=1.4) # for label size
+    sn.heatmap(df_cm, annot=True, annot_kws={"size": 16}) # font size
 
     # Save or show the figure
     plt.savefig(fig_name, format='svg', dpi=300)
+
 
 
 def plot_class_auc_roc(tprs, fprs, auc, fig_name):
