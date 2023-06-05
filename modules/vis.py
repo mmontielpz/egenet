@@ -4,9 +4,11 @@ import numpy as np
 import pandas as pd
 
 import seaborn as sns
+import matplotlib
 import matplotlib.pyplot as plt
 import matplotlib.colors as mcolors
 import matplotlib.ticker as ticker
+from mlxtend.plotting import plot_confusion_matrix
 
 from config import map_gtsrb_class_by_name
 from config import map_lisa_class_by_name
@@ -305,39 +307,40 @@ def plot_classification(dataset_name, sample, prediction, fig_name):
 
 def plot_cm(dataset_name, cm, fig_name, num_classes, debug=False):
 
-    font_size = 16
-    fig_size_w = 12
-    fig_size_h = 10
-    label_size = 10
+    font_size = 18
+    fig_size_w = 16
+    fig_size_h = 16
+    label_size = 18
+    tick_spacing = 2
 
-    # Plot the class distribution
+    # Create the plot
     plt.figure(figsize=(fig_size_w, fig_size_h))
-    plt.xlabel('Predicted Classes', fontsize=font_size)
-    plt.ylabel('Actual Classes', fontsize=font_size)
 
-    # Increase space between ticks
-    plt.xticks(ticks=range(0, 10), fontsize=10)
-    plt.yticks(ticks=range(0, 10), fontsize=10)
+    fig, ax = plot_confusion_matrix(conf_mat=cm,
+                                    colorbar=True,
+                                    show_absolute=True,
+                                    figsize=(24.0, 24.0),
+                                    norm_colormap=matplotlib.colors.LogNorm())
+                                    # show_normed=True)
 
-    # Adjust tick parameters to increase space
-    # plt.tick_params(axis='both', which='both', pad=10)
+    # Set x and y labels
+    ax.set_xlabel("Predicted Class", fontsize=font_size)
+    ax.set_ylabel("Actual Class", fontsize=font_size)
 
-    plt.tick_params(axis='both', which='both',
-                    labelsize=label_size, size=8, pad=10, width=1, length=4)
+    # Set tick parameters
+    ax.tick_params(axis='both', which='both', labelsize=label_size, pad=8)
 
-    plt.grid(True)
+    # Set x and y tick labels
+    ax.set_xticks(range(num_classes))
+    ax.set_yticks(range(num_classes))
+    ax.set_xticklabels(range(num_classes), fontsize=font_size)
+    ax.set_yticklabels(range(num_classes), fontsize=font_size)
 
-    df_cm = pd.DataFrame(cm, range(num_classes), range(num_classes))
+    # Adjust x and y tick spacing
+    ax.xaxis.set_major_locator(plt.MultipleLocator(tick_spacing))
+    ax.yaxis.set_major_locator(plt.MultipleLocator(tick_spacing))
 
-    sns.set(font_scale=1.0)  # Adjust font scale for labels
-    sns.heatmap(df_cm, annot=True, fmt="d",
-                annot_kws={"size": label_size}, cmap="Blues",
-                linewidths=2.0)
-
-    # Save or show the figure
     plt.savefig(fig_name, format='svg', dpi=300)
-    if debug:
-        plt.show()
     plt.close()
 
 
