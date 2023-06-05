@@ -3,7 +3,7 @@ import pathmagic
 import numpy as np
 import pandas as pd
 
-import seaborn as sn
+import seaborn as sns
 import matplotlib.pyplot as plt
 import matplotlib.colors as mcolors
 import matplotlib.ticker as ticker
@@ -20,9 +20,9 @@ def plot_config(plot_cfg=None):
     Function to set plotting configuration
     """
 
-    sn.set_theme()
-    sn.despine()
-    sn.set_context("paper")
+    sns.set_theme()
+    sns.despine()
+    sns.set_context("paper")
     plt.tight_layout()
 
     # For check params
@@ -305,28 +305,40 @@ def plot_classification(dataset_name, sample, prediction, fig_name):
 
 def plot_cm(dataset_name, cm, fig_name, num_classes, debug=False):
 
-    font_size = 24
-    fig_size_w = 24
-    fig_size_h = 24
-    label_size = 20
+    font_size = 16
+    fig_size_w = 12
+    fig_size_h = 10
+    label_size = 10
 
     # Plot the class distribution
     plt.figure(figsize=(fig_size_w, fig_size_h))
     plt.xlabel('Predicted Classes', fontsize=font_size)
     plt.ylabel('Actual Classes', fontsize=font_size)
 
-    plt.tick_params(axis='both', which='major',
-                    labelsize=label_size, size=12, pad=16)
+    # Increase space between ticks
+    plt.xticks(ticks=range(0, 10), fontsize=10)
+    plt.yticks(ticks=range(0, 10), fontsize=10)
+
+    # Adjust tick parameters to increase space
+    # plt.tick_params(axis='both', which='both', pad=10)
+
+    plt.tick_params(axis='both', which='both',
+                    labelsize=label_size, size=8, pad=10, width=1, length=4)
+
     plt.grid(True)
 
     df_cm = pd.DataFrame(cm, range(num_classes), range(num_classes))
 
-    sn.set(font_scale=1.4) # for label size
-    sn.heatmap(df_cm, annot=True, annot_kws={"size": 16}) # font size
+    sns.set(font_scale=1.0)  # Adjust font scale for labels
+    sns.heatmap(df_cm, annot=True, fmt="d",
+                annot_kws={"size": label_size}, cmap="Blues",
+                linewidths=2.0)
 
     # Save or show the figure
     plt.savefig(fig_name, format='svg', dpi=300)
-
+    if debug:
+        plt.show()
+    plt.close()
 
 
 def plot_class_auc_roc(tprs, fprs, auc, fig_name):
