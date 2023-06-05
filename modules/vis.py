@@ -317,8 +317,10 @@ def plot_cm(dataset_name, cm, fig_name, num_classes, debug=False):
     # scaled_cm = np.flipud(np.fliplr(scaled_cm))
 
     # Create a colormap with brightness colors
-    cmap = mcolors.LinearSegmentedColormap.from_list(
-        'BrightColors', ['#ffffcc', '#ffcc00', '#ff6600', '#ff0000'])
+    # Create the colormap
+    cmap = 'magma'
+    # cmap = mcolors.LinearSegmentedColormap.from_list(
+    #     'BrightColors', ['#ffffcc', '#ffcc00', '#ff6600', '#ff0000'])
 
     # Create the plot
     fig, ax = plt.subplots(figsize=(fig_size_w, fig_size_h))
@@ -337,7 +339,8 @@ def plot_cm(dataset_name, cm, fig_name, num_classes, debug=False):
     for i in range(num_classes):
         for j in range(num_classes):
             value = scaled_cm[i, j]
-            color = cmap(value)
+            color = plt.cm.get_cmap(cmap)(value)
+            # color = cmap(value)
             plt.fill_between(
                 [j, j + 1], num_classes - i - 1, num_classes - i,
                 color=color
@@ -367,7 +370,8 @@ def plot_cm(dataset_name, cm, fig_name, num_classes, debug=False):
     cbar = plt.colorbar(img, fraction=0.046, pad=0.04)
 
     # Set black grid
-    plt.grid(color='black', linewidth=1)
+    # plt.grid(color='white', linewidth=1)
+    plt.grid(color='white', linewidth=0.10)
 
     # Set white background for the cells
     ax = plt.gca()
