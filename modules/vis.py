@@ -1,14 +1,11 @@
 import pathmagic
 
 import numpy as np
-import pandas as pd
 
 import seaborn as sns
-import matplotlib
 import matplotlib.pyplot as plt
 import matplotlib.colors as mcolors
 import matplotlib.ticker as ticker
-from mlxtend.plotting import plot_confusion_matrix
 
 from config import map_gtsrb_class_by_name
 from config import map_lisa_class_by_name
@@ -306,42 +303,89 @@ def plot_classification(dataset_name, sample, prediction, fig_name):
 
 
 def plot_cm(dataset_name, cm, fig_name, num_classes, debug=False):
-
-    font_size = 18
+    font_size = 24
     fig_size_w = 16
     fig_size_h = 16
     label_size = 18
-    tick_spacing = 2
+    tick_spacing = 1
+    cell_spacing = 0.1
+
+    # Scale the values in the confusion matrix
+    scaled_cm = cm / np.sum(cm, axis=1, keepdims=True)
+
+    # Invert the main diagonal results
+    # scaled_cm = np.flipud(np.fliplr(scaled_cm))
+
+    # Create a colormap with brightness colors
+    cmap = mcolors.LinearSegmentedColormap.from_list(
+        'BrightColors', ['#ffffcc', '#ffcc00', '#ff6600', '#ff0000'])
 
     # Create the plot
-    plt.figure(figsize=(fig_size_w, fig_size_h))
+    fig, ax = plt.subplots(figsize=(fig_size_w, fig_size_h))
 
-    fig, ax = plot_confusion_matrix(conf_mat=cm,
-                                    colorbar=True,
-                                    show_absolute=True,
-                                    figsize=(24.0, 24.0),
-                                    norm_colormap=matplotlib.colors.LogNorm())
-                                    # show_normed=True)
+    extent = [
+        -cell_spacing, num_classes + cell_spacing,
+        -cell_spacing, num_classes + cell_spacing
+    ]
 
-    # Set x and y labels
-    ax.set_xlabel("Predicted Class", fontsize=font_size)
-    ax.set_ylabel("Actual Class", fontsize=font_size)
+    # Create black background
+    plt.fill_between(
+        [extent[0], extent[1]], extent[2], extent[3],
+        color='black'
+    )
 
-    # Set tick parameters
-    ax.tick_params(axis='both', which='both', labelsize=label_size, pad=8)
+    for i in range(num_classes):
+        for j in range(num_classes):
+            value = scaled_cm[i, j]
+            color = cmap(value)
+            plt.fill_between(
+                [j, j + 1], num_classes - i - 1, num_classes - i,
+                color=color
+            )
 
-    # Set x and y tick labels
-    ax.set_xticks(range(num_classes))
-    ax.set_yticks(range(num_classes))
-    ax.set_xticklabels(range(num_classes), fontsize=font_size)
-    ax.set_yticklabels(range(num_classes), fontsize=font_size)
+    plt.xlabel("Predicted Class", fontsize=font_size)
+    plt.ylabel("Actual Class", fontsize=font_size)
 
-    # Adjust x and y tick spacing
-    ax.xaxis.set_major_locator(plt.MultipleLocator(tick_spacing))
-    ax.yaxis.set_major_locator(plt.MultipleLocator(tick_spacing))
+    plt.tick_params(axis='both', which='both', labelsize=label_size, pad=8)
 
-    plt.savefig(fig_name, format='svg', dpi=300)
+    plt.xticks(np.arange(num_classes) + 0.5)
+    plt.yticks(np.arange(num_classes) + 0.5)
+    plt.gca().set_xticklabels(range(1, num_classes + 1), fontsize=font_size)
+    plt.gca().set_yticklabels(range(1, num_classes + 1), fontsize=font_size)
+
+    ax.set_xticks(np.arange(num_classes))
+    ax.set_yticks(np.arange(num_classes))
+    ax.set_xticklabels(range(num_classes),
+                       fontsize=font_size - 4, rotation=90)
+    ax.set_yticklabels(range(num_classes), fontsize=font_size - 4)
+
+    plt.gca().xaxis.set_major_locator(plt.MultipleLocator(tick_spacing))
+    plt.gca().yaxis.set_major_locator(plt.MultipleLocator(tick_spacing))
+
+    # Create a dummy image for colorbar creation
+    img = plt.imshow(scaled_cm, cmap=cmap, extent=extent)
+    cbar = plt.colorbar(img, fraction=0.046, pad=0.04)
+
+    # Set black grid
+    plt.grid(color='black', linewidth=1)
+
+    # Set white background for the cells
+    ax = plt.gca()
+    ax.set_facecolor('white')
+    ax.set_xlim(-cell_spacing, num_classes + cell_spacing)
+    ax.set_ylim(-cell_spacing, num_classes + cell_spacing)
+
+    # Increase the font size of the colorbar tick labels
+    cbar.ax.tick_params(labelsize=font_size)
+
+    if fig_name:
+        plt.savefig(fig_name, format='svg', dpi=300)
+
+    if debug:
+        plt.show()
+
     plt.close()
+
 
 
 def plot_class_auc_roc(tprs, fprs, auc, fig_name):
