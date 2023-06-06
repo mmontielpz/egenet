@@ -513,12 +513,12 @@ def get_results(cfg, logger):
     logger.info('All inferences saved')
 
     # Inference Classification
-    get_inferences("minor", top_samples, cfg.DATASET.NAME, results_name)
-    logger.info('Minor inferences saved')
+    # get_inferences("minor", top_samples, cfg.DATASET.NAME, results_name)
+    # logger.info('Minor inferences saved')
 
     # Inference Classification
-    get_inferences("major", top_samples, cfg.DATASET.NAME, results_name)
-    logger.info('Major inferences saved')
+    # get_inferences("major", top_samples, cfg.DATASET.NAME, results_name)
+    # logger.info('Major inferences saved')
 
     # Load dataset
     datasets = load_dataset(cfg)
@@ -532,52 +532,6 @@ def get_results(cfg, logger):
     show_batch(rand_samples, results_name)
     plot_clear()
     logger.info('Show batch saved')
-
-    """
-    # Get top 5 majority and minority class samples
-    minor_samples, major_samples = topk_samples(cfg, topk=4)
-
-    # Get minor and major class ids
-    minor_classes = list(minor_samples.keys())
-
-    # Getting tprs, fprs and aurocs
-    auroc, tpr, fpr = metrics.get_auroc()
-
-    # Get minor tprs, fprs and aurocs
-    minor_tprs = [tpr.get(cls_id) for cls_id in minor_classes]
-    minor_fprs = [fpr.get(cls_id) for cls_id in minor_classes]
-    minor_aurocs = [auroc.get(cls_id) for cls_id in minor_classes]
-
-    plot_cfg = {
-        "font.family": "sans-serif",
-        "font.weight": "normal",
-        "axes.labelweight": "normal",
-        "lines.markersize": 2,
-        "axes.labelsize": 12,
-        "xtick.labelsize": 12,
-        "ytick.labelsize": 12,
-        "legend.fontsize": 12,
-        "legend.title_fontsize": 12,
-        "text.usetex": False,
-        "figure.figsize": [12, 12],
-        "figure.dpi": 300,
-    }
-
-    plot_config(plot_cfg)
-
-    # Create figure name
-    png_name = results_name + "-multi-class-minors-auroc"
-
-    # Getting the class names
-    class_names = [map_class(cfg.DATASET.NAME, "id", minor_class)
-                   for minor_class in minor_classes]
-
-    # Plot Multi Class
-    plot_multiclass_auc_roc(minor_tprs, minor_fprs, minor_aurocs,
-                            png_name, class_names)
-    plot_clear()
-    logger.info('Multi-Class Minority AUROC curve saved')
-    """
 
 
 def main(args):
