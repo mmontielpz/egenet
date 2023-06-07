@@ -273,7 +273,7 @@ def plot_classification(dataset_name, sample, prediction, fig_name):
 
     # Create a subplot for img
     ax[0].imshow(img)
-    ax[0].set_title(f'{title_}\nClass Id: {class_id}', size=24)
+    ax[0].set_title(f'Class Id: {class_id}', size=32)
     ax[0].axis('off')
 
     # Get prediction info
@@ -301,6 +301,12 @@ def plot_classification(dataset_name, sample, prediction, fig_name):
     # Hide the ticks on the left and right sides
     ax[1].tick_params(axis='x', left=False, right=False)
 
+    # Hide the ticks on the left and right sides
+    ax[1].tick_params(axis='x', left=False, right=False)
+
+    # Hide the grid lines for the first and last ticks
+    ax[1].xaxis.set_tick_params(size=0)
+
     # Add probs to labels
     top_labels = [f'{label}\n({prob}%)' for label, prob in zip(top_labels, top_probs)]
     ax[1].set_yticklabels(top_labels, fontsize=font_size)
@@ -309,7 +315,10 @@ def plot_classification(dataset_name, sample, prediction, fig_name):
     ax[1].xaxis.set_major_formatter(ticker.PercentFormatter())
 
     # Increase font size of y-axis labels
-    ax[1].tick_params(axis='y', labelsize=18)
+    ax[1].tick_params(axis='y', labelsize=font_size)
+
+    # Increase font size of x-axis tick labels
+    ax[1].tick_params(axis='x', labelsize=font_size)
 
     # Save img
     if fig_name:

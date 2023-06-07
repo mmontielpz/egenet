@@ -149,8 +149,8 @@ def h_kw_test(dataset_name, group1_data, group2_data):
     H, p_value = stats.kruskal(*data)
 
     # Round to 2 decimals
-    H = round(H, 2)
-    p_value = round(p_value, 2)
+    H = round(H, 4)
+    p_value = round(p_value, 4)
 
     # Print the test statistic (H) and p-value
     print("[INFO] Test statistic (H):", H)
