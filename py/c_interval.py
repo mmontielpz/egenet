@@ -26,6 +26,12 @@ def plot_ci(fig_path, ci_type, data):
     mean = data["mean"]
     ci = data["ci"]
 
+    # Round to four prec
+    # raw_data = [round(x, 4) for x in raw_data]
+    mean = round(mean, 4)
+    ci_sup = round(ci[1], 4)
+    ci_inf = round(ci[0], 4)
+
     if ci_type.lower() == "acc":
         ylabel = "Accuracy"
     elif ci_type.lower() == "fps":
@@ -33,18 +39,62 @@ def plot_ci(fig_path, ci_type, data):
     else:
         raise ValueError("[ERROR] Not supported CI Type")
 
-    plt.figure()
+    font_size = 16
+    fig_size_w = 12
+    fig_size_h = 10
+    label_size = 14
+    legend_size = 16
 
-    plt.bar(range(len(raw_data)), raw_data, align='center', alpha=0.5)
-    plt.axhline(y=mean, color='r', linestyle='--', label='Sample mean')
-    plt.axhline(y=ci[0], color='g', linestyle='--', label='Confidence Interval')
-    plt.axhline(y=ci[1], color='g', linestyle='--')
+    # Plot the class distribution
+    # plt.figure(figsize=(fig_size_w, fig_size_h))
+    fig, ax = plt.subplots(figsize=(fig_size_w, fig_size_h))
 
-    plt.xlabel('Sample')
-    plt.ylabel(ylabel)
+    ax.bar(range(len(raw_data)), raw_data, align='center', alpha=0.5)
+    ax.axhline(y=mean, color='r', linestyle='--', label='Sample mean')
+    ax.axhline(y=ci_sup, color='g', linestyle='--', label='Confidence Interval')
+    ax.axhline(y=ci_inf, color='g', linestyle='--')
+
+    # Define the linspace ticks on the y-axis
+    linspace_ticks = np.linspace(0, 1.05, 6)
+
+    # Define the extra ticks
+    # extra_ticks = [ci_inf, mean, ci_sup]
+    extra_ticks = [mean]
+
+    # Concatenate the extra ticks with the linspace ticks
+    yticks = np.concatenate((extra_ticks, linspace_ticks))
+    yticks = np.round(yticks, decimals=4)
+
+    # Set the extra ticks on the y-axis
+    ax.set_yticks(yticks, rotation=45)
+
+    # Adjust the limits of the y-axis to include the extra ticks
+    ax.set_ylim(0, 1.05)
+
+    # Set the tick labels on the y-axis
+    ytick_labels = ax.set_yticklabels(yticks)
+
+    # Specify the indices of the ticks to be highlighted
+    idx_mean = np.where(yticks == mean)[0]
+    highlight_indices = [idx_mean]
+    # highlight_indices = [1, 4, 7]
+
+    # Iterate over the tick labels and modify the appearance for the highlighted ticks
+    for i, label in enumerate(ytick_labels):
+        if i in highlight_indices:
+            label.set_fontweight('bold')  # Make the tick label bold
+            label.set_color('red')  # Change the tick label color to red
+
+    ax.set_xlabel('Sample', fontsize=font_size)
+    ax.set_ylabel(ylabel, fontsize=font_size)
     # plt.title('Tiempos de respuesta y intervalo de confianza')
+
+    plt.tick_params(axis='both', which='major',
+                    labelsize=label_size, size=6, pad=20)
+
     plt.grid(True)
-    plt.legend()
+    plt.legend(fontsize=legend_size)
+    plt.tight_layout()
 
     # Create fig name
     fig_name = ylabel + ".svg"
