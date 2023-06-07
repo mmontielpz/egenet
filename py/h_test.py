@@ -44,8 +44,8 @@ def box_plot(data, fig_name):
     plt.boxplot(data)
 
     # Add labels and title to the plot
-    plt.xlabel('Grupos')
-    plt.ylabel('Valores')
+    plt.xlabel('Groups')
+    plt.ylabel('Values')
     # plt.title('Kruskal-Wallis Test')
     plt.grid(True)
 
