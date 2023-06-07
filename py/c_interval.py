@@ -119,6 +119,8 @@ def confidence_interval(filename, data):
     # Calculamos la media y la desviación estándar de la muestra
     media_muestra = np.mean(data)
     desviacion_muestra = np.std(data)
+    print("Media muestra:", media_muestra)
+    print("Desviación  muestra:", desviacion_muestra)
 
     # Definimos el nivel de confianza deseado (por ejemplo, 95%)
     nivel_confianza = 0.95
@@ -126,6 +128,7 @@ def confidence_interval(filename, data):
     # Calculamos el valor crítico de t para el nivel de confianza y el tamaño
     # de la muestra
     valor_critico_t = stats.t.ppf((1 + nivel_confianza) / 2, len(data) - 1)
+    print("Valor crítico t:", valor_critico_t)
 
     # Calculamos el intervalo de confianza
     intervalo_confianza = (media_muestra - (valor_critico_t * (desviacion_muestra / np.sqrt(len(data)))),
@@ -134,10 +137,20 @@ def confidence_interval(filename, data):
     # Imprimimos el intervalo de confianza
     print("Intervalo de confianza:", intervalo_confianza)
 
-    # Open the file in write mode
-    with open(filename, "w") as file:
-        # Write the line to the file
-        file.write(str(intervalo_confianza))
+    res_mean = round(media_muestra, 4)
+    res_std = round(desviacion_muestra, 4)
+    valor_critico_t = round(valor_critico_t, 4)
+
+    ci_sup = round(intervalo_confianza[1], 4)
+    ci_inf = round(intervalo_confianza[0], 4)
+
+    ci_res = {"ci_sup": ci_sup, "ci_inf": ci_inf,
+              "mean": res_mean, "std": res_std,
+              "critico_t": valor_critico_t, "confianza": nivel_confianza}
+
+    # Create data frame
+    df_ci = pd.DataFrame([ci_res])
+    df_ci.to_csv(filename)
 
     return {"raw": data, "mean": media_muestra, "ci": intervalo_confianza}
 
@@ -174,12 +187,12 @@ def main():
 
     # Confidence Interval for ACC
     res_path = get_path('results')
-    ci_acc = res_path + "ci-acc.txt"
+    ci_acc = res_path + "ci-acc.csv"
     res_ci = confidence_interval(ci_acc, accs)
     plot_ci(res_path, "acc", res_ci)
     _logger.info('Confidence Interval for ACC')
 
-    ci_fps = res_path + "ci-fps.txt"
+    ci_fps = res_path + "ci-fps.csv"
     res_ci = confidence_interval(ci_fps, fps)
     plot_ci(res_path, "fps", res_ci)
     _logger.info('Confidence Interval for FPS')
