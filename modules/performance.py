@@ -251,6 +251,40 @@ class Performance:
 
         return infer_time
 
+    def get_model_fps(self, model, x):
+
+        # Freeze parameters
+        for param in model.parameters():
+            param.requires_grad = False
+
+        tot_fps = []
+        for _ in tqdm(range(100), desc="[Running] Measuring FPS"):
+
+            # Synchronize GPU time ad measure Forward pass
+            cuda.synchronize()
+
+            # Create CUDA timers
+            start_time = cuda.Event(enable_timing=True)
+            end_time = cuda.Event(enable_timing=True)
+
+            # Inference time
+            start_time.record()
+            _ = model(x)
+            end_time.record()
+            cuda.synchronize()
+
+            # Estimate inference time
+            infer_time = start_time.elapsed_time(end_time)
+
+            # Convert inference time to FPS
+            fps = compute_fps(infer_time)
+
+            # Saving each fps estimation
+            tot_fps.append(fps)
+
+        return tot_fps
+
+
     def model_benchmark(self, model, input_shape=(32, 3, 224, 224),
                         dtype='fp32', nwarmup=100, nruns=100):
 
@@ -303,6 +337,11 @@ class Performance:
         infer_time = self.get_model_infer_time(model, input_data)
         print("[INFO] Measuring inference time ends...")
 
+        # Measure Total FPS
+        print("[INFO] Measuring FPS begins...")
+        tot_fps = self.get_model_fps(model, input_data)
+        print("[INFO] Measuring FPS ends...")
+
         # Get total flops
         flops = self.get_tot_flops()
 
@@ -332,7 +371,7 @@ class Performance:
         print(f'[RESULTS] Model Average Inference Time: {infer_time}')
         print(f'[RESULTS] Model FPS: {fps}')
 
-        return fps, infer_time, flops, mac, memf, params, layers_info
+        return tot_fps, fps, infer_time, flops, mac, memf, params, layers_info
 
     def read_data(self, img_size):
 

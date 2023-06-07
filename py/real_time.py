@@ -93,7 +93,7 @@ def benchmark(berk_cfg):
     perf = Performance(hooks)
 
     # Benchmarking model
-    fps, infer_time, flops, mac, memf, params, layers_info \
+    tot_fps, fps, infer_time, flops, mac, memf, params, layers_info \
         = perf.model_benchmark(model,
                                input_shape=(batch_size, 3, img_size, img_size))
 
@@ -121,6 +121,7 @@ def benchmark(berk_cfg):
     berk["img_size"] = img_size
     berk["model_name"] = cfg.MODEL.NAME
     berk["params"] = params
+    berk["tot_fps"] = tot_fps
     berk["fps"] = fps
     berk["infer_time"] = infer_time
     berk["fwd_time"] = fwd_time
@@ -170,6 +171,7 @@ def main(args):
 
     # Extract layers and blocks info
     info = berk.pop("info")
+    tot_fps = berk.pop("tot_fps")
 
     # Create data frames
     df_perf = pd.DataFrame([berk])
@@ -177,6 +179,16 @@ def main(args):
 
     # Save benchmark results
     results_path = get_path("results")
+    res_fps = results_path + berk["model_cfg"] + "-perf-fps.txt"
+
+    # Open the file in write mode
+    with open(res_fps, 'w') as file:
+
+        # Iterate over the accuracies and write each one to a new line in the
+        # file
+        for fps in tot_fps:
+            file.write(str(fps) + '\n')
+
     csv_metrics = results_path + berk["model_cfg"] + "-perf-metrics.csv"
     df_perf.to_csv(csv_metrics)
     csv_metrics = results_path + berk["model_cfg"] + "-layers-info.csv"
