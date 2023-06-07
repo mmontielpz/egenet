@@ -80,7 +80,41 @@ def get_img_size(model_version):
         raise ValueError(f'[ERROR] Not valid model version: {model_version.lower()}')
 
 
-def read_results(model_version):
+def read_fps_results(model_version):
+
+    img_size = get_img_size(model_version)
+
+    res_path = get_path('results')
+
+    # Read txt results
+    results_file = res_path + "egenetx" + img_size + "-perf-fps.txt"
+    fps = read_txt(results_file)
+
+    dataset_fps = np.array(fps).flatten()
+    fig_name = res_path + "hist-" + img_size + "-fps-distribution.svg"
+    plot_hist(dataset_fps, fig_name)
+
+    mean = np.mean(dataset_fps)
+    median = np.median(dataset_fps)
+    print(f"[INFO] FPS Mean (version {img_size}): {mean}")
+    print(f"[INFO] FPS Median (version {img_size}): {median}")
+
+    skewness = stats.skew(dataset_fps)
+    kurtosis = stats.kurtosis(dataset_fps)
+    print(f"[INFO] FPS Skewness (version {img_size}): {skewness}")
+    print(f"[INFO] FPS Kurtosis (version {img_size}): {kurtosis}")
+
+    _, p_value = stats.shapiro(dataset_fps)
+
+    if p_value > 0.05:
+        print("The GTSRB data follows a normal distribution.")
+    else:
+        print("The GTSRB data does not follow a normal distribution.")
+
+    return fps
+
+
+def read_acc_results(model_version):
 
     img_size = get_img_size(model_version)
 
@@ -149,8 +183,8 @@ def h_kw_test(dataset_name, group1_data, group2_data):
     H, p_value = stats.kruskal(*data)
 
     # Round to 2 decimals
-    H = round(H, 4)
-    p_value = round(p_value, 4)
+    # H = round(H, 6)
+    # p_value = round(p_value, 6)
 
     # Print the test statistic (H) and p-value
     print("[INFO] Test statistic (H):", H)
@@ -160,13 +194,14 @@ def h_kw_test(dataset_name, group1_data, group2_data):
     alpha = 0.05  # Significance level
     if p_value < alpha:
         print("[INFO] (Alpha=0.05) There is a significant difference between the medians of the groups.")
-        rejected = True
+        accepted = False
     else:
         print("[INFO] (Alpha=0.05) There is no significant difference between the medians of the groups.")
-        rejected = False
+        accepted = True
 
     # Create dictionary with results
-    kw_res = {"H": H, "p-value": p_value, "alpha": alpha, "H0": rejected}
+    kw_res = {"H": f"{H:.4e}", "p-value": f"{p_value:.4e}",
+              "alpha": alpha, "H0": accepted}
 
     # Create data frame
     df_hkw = pd.DataFrame([kw_res])
@@ -175,13 +210,14 @@ def h_kw_test(dataset_name, group1_data, group2_data):
     alpha = 0.01  # Significance level
     if p_value < alpha:
         print("[INFO] (Alpha=0.01) There is a significant difference between the medians of the groups.")
-        rejected = True
+        accepted = False
     else:
         print("[INFO] (Alpha=0.01) There is no significant difference between the medians of the groups.")
-        rejected = False
+        accepted = True
 
     # Create dictionary with results
-    kw_res = {"H": H, "p-value": p_value, "alpha": alpha, "H0": rejected}
+    kw_res = {"H": f"{H:.4e}", "p-value": f"{p_value:.4e}",
+              "alpha": alpha, "H0": accepted}
     df_hkw = df_hkw.append(kw_res, ignore_index=True)
 
     # Add new results of Kruskal-Wallis Test
@@ -209,17 +245,22 @@ def main():
     # Cleaning memory
     gc.collect()
 
-    # Read results from medium version
-    res_small_gtsrb, res_small_lisac = read_results("s")
-    res_medium_gtsrb, res_medium_lisac = read_results("m")
-    _logger.info('Results red')
+    # Read results from small and medium versions
+    res_small_gtsrb, res_small_lisac = read_acc_results("s")
+    res_medium_gtsrb, res_medium_lisac = read_acc_results("m")
+    _logger.info('Accuracy results red')
 
-    # plot_config()
     h_kw_test("gtsrb", res_small_gtsrb, res_medium_gtsrb)
-    # plot_clear()
-
     h_kw_test("lisac", res_small_lisac, res_medium_lisac)
-    _logger.info('Kruskal-Wallis test')
+    _logger.info('Kruskal-Wallis test for ACC')
+
+    # Read results from small and medium versions
+    res_small_fps = read_fps_results("s")
+    res_medium_fps = read_fps_results("m")
+    _logger.info('FPS results red')
+
+    h_kw_test("fps", res_small_fps, res_medium_fps)
+    _logger.info('Kruskal-Wallis test for FPS')
 
 
 if __name__ == "__main__":
