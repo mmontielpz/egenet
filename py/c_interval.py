@@ -21,13 +21,10 @@ assert pathmagic
 
 
 def plot_ci(fig_path, ci_type, data):
-
     raw_data = data["raw"]
     mean = data["mean"]
     ci = data["ci"]
 
-    # Round to four prec
-    # raw_data = [round(x, 4) for x in raw_data]
     mean = round(mean, 4)
     ci_sup = round(ci[1], 4)
     ci_inf = round(ci[0], 4)
@@ -45,8 +42,6 @@ def plot_ci(fig_path, ci_type, data):
     label_size = 14
     legend_size = 16
 
-    # Plot the class distribution
-    # plt.figure(figsize=(fig_size_w, fig_size_h))
     fig, ax = plt.subplots(figsize=(fig_size_w, fig_size_h))
 
     ax.bar(range(len(raw_data)), raw_data, align='center', alpha=0.5)
@@ -54,22 +49,27 @@ def plot_ci(fig_path, ci_type, data):
     ax.axhline(y=ci_inf, color='g', linestyle='--')
     ax.axhline(y=mean, color='r', linestyle='--', label='Media muestral')
 
-    # Define the extra ticks with colors
     extra_ticks = [(ci_inf, 'g'), (mean, 'r'), (ci_sup, 'g')]
-
-    # Set the extra ticks on the y-axis
-    # ax.set_yticks([tick[0] for tick in extra_ticks])
-
-    # Set the tick labels on the left side of the y-axis
-    ax.tick_params(axis='y', labelleft=True, right=False)
-
-    # Set the tick labels for the extra ticks on the right side
-    for tick, color in extra_ticks:
-        ax.text(-12.5, tick + 0.01, str(tick), fontsize=14.0,
-                ha='left', va='center', color=color)
 
     ax.set_xlabel('Muestra', fontsize=font_size)
     ax.set_ylabel(ylabel, fontsize=font_size)
+
+    ax.yaxis.set_tick_params(pad=10)
+    ax.yaxis.set_label_coords(-0.1, 0.5)
+
+    # Ocultar el tick más cercano a los extra ticks
+    all_ticks = ax.get_yticks()
+    regular_ticks = [tick for tick in all_ticks if tick not in [tick_value for tick_value, _ in extra_ticks]]
+
+    # Obtener el índice del tick más cercano a los extra ticks
+    closest_tick_idx = np.argmin(np.abs(regular_ticks - extra_ticks[0][0]))
+    regular_ticks = np.delete(regular_ticks, closest_tick_idx)
+
+    ax.set_yticks(regular_ticks)
+
+    for i, (tick, color) in enumerate(extra_ticks):
+        ax.text(-13, tick + 0.01 * i, str(tick), fontsize=14.0,
+                ha='left', va='center', color=color)
 
     plt.tick_params(axis='both', which='major',
                     labelsize=label_size, size=6, pad=20)
@@ -78,7 +78,6 @@ def plot_ci(fig_path, ci_type, data):
     plt.legend(fontsize=legend_size)
     plt.tight_layout()
 
-    # Create fig name
     fig_name = ylabel + ".svg"
     plt.savefig(fig_path + fig_name, format='svg', dpi=300)
 
