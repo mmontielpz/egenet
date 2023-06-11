@@ -50,55 +50,26 @@ def plot_ci(fig_path, ci_type, data):
     fig, ax = plt.subplots(figsize=(fig_size_w, fig_size_h))
 
     ax.bar(range(len(raw_data)), raw_data, align='center', alpha=0.5)
-    ax.axhline(y=mean, color='r', linestyle='--', label='Media muestral')
     ax.axhline(y=ci_sup, color='g', linestyle='--', label='Intervalo de Confianza')
     ax.axhline(y=ci_inf, color='g', linestyle='--')
+    ax.axhline(y=mean, color='r', linestyle='--', label='Media muestral')
 
-    # Define the linspace ticks on the y-axis
-    linspace_ticks = np.linspace(0, 1.05, 6)
-
-    # Define the extra ticks
-    extra_ticks = [ci_inf, mean, ci_sup]
-    # extra_ticks = [mean]
-
-    # Concatenate the extra ticks with the linspace ticks
-    yticks = np.concatenate((extra_ticks, linspace_ticks))
-    yticks = np.round(yticks, decimals=4)
+    # Define the extra ticks with colors
+    extra_ticks = [(ci_inf, 'g'), (mean, 'r'), (ci_sup, 'g')]
 
     # Set the extra ticks on the y-axis
-    ax.set_yticks(yticks, rotation=45)
+    # ax.set_yticks([tick[0] for tick in extra_ticks])
 
-    # Adjust the limits of the y-axis to include the extra ticks
-    ax.set_ylim(0, 1.05)
+    # Set the tick labels on the left side of the y-axis
+    ax.tick_params(axis='y', labelleft=True, right=False)
 
-    # Set the tick labels on the y-axis
-    ytick_labels = ax.set_yticklabels(yticks)
-
-    # Specify the indices of the ticks to be highlighted
-    idx_mean = np.where(yticks == mean)[0]
-    highlight_indices = [idx_mean]
-    # highlight_indices = [1, 4, 7]
-
-    # Iterate over the tick labels and modify the appearance for the highlighted ticks
-    for i, label in enumerate(ytick_labels):
-        if i in highlight_indices:
-            label.set_fontweight('bold')  # Make the tick label bold
-            label.set_color('red')  # Change the tick label color to red
-
-    # Specify the indices of the ticks to be highlighted
-    idx_mean = np.where(yticks == mean)[0]
-    highlight_indices = [idx_mean]
-    # highlight_indices = [1, 4, 7]
-
-    # Iterate over the tick labels and modify the appearance for the highlighted ticks
-    for i, label in enumerate(ytick_labels):
-        if i in highlight_indices:
-            label.set_fontweight('bold')  # Make the tick label bold
-            label.set_color('red')  # Change the tick label color to red
+    # Set the tick labels for the extra ticks on the right side
+    for tick, color in extra_ticks:
+        ax.text(-12.5, tick + 0.01, str(tick), fontsize=14.0,
+                ha='left', va='center', color=color)
 
     ax.set_xlabel('Muestra', fontsize=font_size)
     ax.set_ylabel(ylabel, fontsize=font_size)
-    # plt.title('Tiempos de respuesta y intervalo de confianza')
 
     plt.tick_params(axis='both', which='major',
                     labelsize=label_size, size=6, pad=20)
