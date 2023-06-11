@@ -33,7 +33,7 @@ def plot_ci(fig_path, ci_type, data):
     ci_inf = round(ci[0], 4)
 
     if ci_type.lower() == "acc":
-        ylabel = "Accuracy"
+        ylabel = "ACC"
     elif ci_type.lower() == "fps":
         ylabel = "FPS"
     else:
@@ -50,16 +50,16 @@ def plot_ci(fig_path, ci_type, data):
     fig, ax = plt.subplots(figsize=(fig_size_w, fig_size_h))
 
     ax.bar(range(len(raw_data)), raw_data, align='center', alpha=0.5)
-    ax.axhline(y=mean, color='r', linestyle='--', label='Sample mean')
-    ax.axhline(y=ci_sup, color='g', linestyle='--', label='Confidence Interval')
+    ax.axhline(y=mean, color='r', linestyle='--', label='Media muestral')
+    ax.axhline(y=ci_sup, color='g', linestyle='--', label='Intervalo de Confianza')
     ax.axhline(y=ci_inf, color='g', linestyle='--')
 
     # Define the linspace ticks on the y-axis
     linspace_ticks = np.linspace(0, 1.05, 6)
 
     # Define the extra ticks
-    # extra_ticks = [ci_inf, mean, ci_sup]
-    extra_ticks = [mean]
+    extra_ticks = [ci_inf, mean, ci_sup]
+    # extra_ticks = [mean]
 
     # Concatenate the extra ticks with the linspace ticks
     yticks = np.concatenate((extra_ticks, linspace_ticks))
@@ -85,7 +85,18 @@ def plot_ci(fig_path, ci_type, data):
             label.set_fontweight('bold')  # Make the tick label bold
             label.set_color('red')  # Change the tick label color to red
 
-    ax.set_xlabel('Sample', fontsize=font_size)
+    # Specify the indices of the ticks to be highlighted
+    idx_mean = np.where(yticks == mean)[0]
+    highlight_indices = [idx_mean]
+    # highlight_indices = [1, 4, 7]
+
+    # Iterate over the tick labels and modify the appearance for the highlighted ticks
+    for i, label in enumerate(ytick_labels):
+        if i in highlight_indices:
+            label.set_fontweight('bold')  # Make the tick label bold
+            label.set_color('red')  # Change the tick label color to red
+
+    ax.set_xlabel('Muestra', fontsize=font_size)
     ax.set_ylabel(ylabel, fontsize=font_size)
     # plt.title('Tiempos de respuesta y intervalo de confianza')
 

@@ -20,40 +20,56 @@ from modules.utils import _init_logger, get_path
 assert pathmagic
 
 
-def plot_hist(dataset, fig_name):
-    plt.figure()
+def plot_hist(dataset, data_type, fig_name):
+    font_size = 24
+    fig_size_w = 12
+    fig_size_h = 10
+    label_size = 18
+    legend_size = 16
+
+    if data_type.lower() == 'acc':
+        xlabel = 'ACC'
+    elif data_type.lower() == 'fps':
+        xlabel = 'FPS'
+    else:
+        raise ValueError("[ERROR] Not valid data type")
+
+    plt.figure(figsize=(fig_size_w, fig_size_h))
 
     plt.hist(dataset, bins=10)
-    plt.xlabel('ACC')
-    plt.ylabel('Clases')
-    plt.grid(True)
+    plt.xlabel(xlabel, fontsize=font_size)
+    plt.ylabel('Clases', fontsize=font_size)
     # plt.title('Distribution of Accuracies')
 
-    if fig_name:
-        plt.savefig(fig_name, format='svg', dpi=300)
-    else:
-        plt.show()
+    plt.grid(True)
+    plt.tick_params(axis='both', which='both', labelsize=label_size, pad=8)
 
+    plt.savefig(fig_name, format='svg', dpi=300)
     plt.close()
 
 
 def box_plot(data, fig_name):
-    plt.figure()
+    font_size = 24
+    fig_size_w = 12
+    fig_size_h = 10
+    label_size = 18
+    legend_size = 16
+
+    plt.figure(figsize=(fig_size_w, fig_size_h))
 
     # Plot the box plot or violin plot
     plt.boxplot(data)
 
     # Add labels and title to the plot
-    plt.xlabel('Groups')
-    plt.ylabel('Values')
+    plt.xlabel('Groups', fontsize=font_size)
+    plt.ylabel('Values', fontsize=font_size)
+
     # plt.title('Kruskal-Wallis Test')
     plt.grid(True)
 
-    if fig_name:
-        plt.savefig(fig_name, format='svg', dpi=300)
-    else:
-        plt.show()
+    plt.tick_params(axis='both', which='both', labelsize=label_size, pad=8)
 
+    plt.savefig(fig_name, format='svg', dpi=300)
     plt.close()
 
 
@@ -92,7 +108,7 @@ def read_fps_results(model_version):
 
     dataset_fps = np.array(fps).flatten()
     fig_name = res_path + "hist-" + img_size + "-fps-distribution.svg"
-    plot_hist(dataset_fps, fig_name)
+    plot_hist(dataset_fps, "fps", fig_name)
 
     mean = np.mean(dataset_fps)
     median = np.median(dataset_fps)
@@ -130,7 +146,7 @@ def read_acc_results(model_version):
 
     dataset_gtsrb = np.array(accs_gtsrb).flatten()
     fig_name = res_path + "hist-" + img_size + "-gtsrb-distribution.svg"
-    plot_hist(dataset_gtsrb, fig_name)
+    plot_hist(dataset_gtsrb, "acc", fig_name)
 
     mean = np.mean(dataset_gtsrb)
     median = np.median(dataset_gtsrb)
@@ -151,7 +167,7 @@ def read_acc_results(model_version):
 
     dataset_lisac = np.array(accs_lisac).flatten()
     fig_name = res_path + "hist-" + img_size + "-lisac-distribution.svg"
-    plot_hist(dataset_lisac, fig_name)
+    plot_hist(dataset_lisac, "acc", fig_name)
 
     mean = np.mean(dataset_lisac)
     median = np.median(dataset_lisac)
