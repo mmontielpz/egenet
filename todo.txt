@@ -1,5 +1,0 @@
-***TODO***
-
-# Traffic Sign Classification
-
-# Fix One Epoch model probs error (need to check to get same as confusion matrix)

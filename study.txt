@@ -1,7 +1,0 @@
-https://www.dlology.com/blog/recent-advances-in-deep-learning-for-object-detection/
-
-https://towardsdatascience.com/bounding-box-prediction-from-scratch-using-pytorch-a8525da51ddc
-
-https://jovian.ai/aakanksha-ns/road-signs-bounding-box-prediction
-
-https://bmcmedinformdecismak.biomedcentral.com/articles/10.1186/s12911-021-01691-8
