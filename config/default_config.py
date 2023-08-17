@@ -6,9 +6,7 @@ def calc_fmap_out(fmap_in, ks, stride, padding):
     return int(fmap_out)
 
 
-def get_block_cfg(num_block, fts, max_fts, min_fts,
-                  init_exp_ratio, exp_ratio):
-
+def get_block_cfg(num_block, fts, max_fts, min_fts, init_exp_ratio, exp_ratio):
     # Always downsampling
     stride = 2
 
@@ -24,7 +22,6 @@ def get_block_cfg(num_block, fts, max_fts, min_fts,
         else:
             red_fts = max_fts
     else:
-
         # Validate first block
         if num_block == 0:
             exp_ratio = init_exp_ratio
@@ -50,9 +47,7 @@ def get_block_cfg(num_block, fts, max_fts, min_fts,
     return fts, red_fts, stride, exp_ratio
 
 
-def get_arch_cfg(img_size, last_fmap_out, min_fts,
-                 max_fts, init_exp_ratio, exp_ratio):
-
+def get_arch_cfg(img_size, last_fmap_out, min_fts, max_fts, init_exp_ratio, exp_ratio):
     # Set feature map
     feature_map = img_size
 
@@ -65,22 +60,16 @@ def get_arch_cfg(img_size, last_fmap_out, min_fts,
     arch = []
 
     while (feature_map // 2) >= last_fmap_out:
-
         # Get block configuration
         in_ch, out_ch, stride, exp_ratio = get_block_cfg(
-            num_block, in_ch, max_fts, min_fts, init_exp_ratio, exp_ratio)
+            num_block, in_ch, max_fts, min_fts, init_exp_ratio, exp_ratio
+        )
 
         # Calculate feature map output size
         feature_map = calc_fmap_out(feature_map, 3, stride, 1)
 
         # Add block to dictionary
         arch.append([feature_map, min_fts, exp_ratio, stride, in_ch, out_ch])
-
-        # tot_arch.append([feature_map,
-        #                  in_ch,
-        #                  exp_ratio,
-
-        #                  min_fts, exp_ratio, stride, in_ch, out_ch])
 
         # Update new in channels/ input features
         in_ch = out_ch
@@ -122,12 +111,14 @@ _C.MODEL.FE_FMAPOUT = 7
 _C.MODEL.CLF_FMAPOUT = 2
 
 # Get backbone architecture configuration/structure
-arch_cfg = get_arch_cfg(_C.DATASET.IMAGE_SIZE,
-                        _C.MODEL.FE_FMAPOUT,
-                        _C.MODEL.MIN_FEATURES,
-                        _C.MODEL.MAX_FEATURES,
-                        _C.MODEL.INIT_EXP_RATIO,
-                        _C.MODEL.EXP_RATIO)
+arch_cfg = get_arch_cfg(
+    _C.DATASET.IMAGE_SIZE,
+    _C.MODEL.FE_FMAPOUT,
+    _C.MODEL.MIN_FEATURES,
+    _C.MODEL.MAX_FEATURES,
+    _C.MODEL.INIT_EXP_RATIO,
+    _C.MODEL.EXP_RATIO,
+)
 
 # Set backbone configuration
 _C.MODEL.ARCH = arch_cfg
