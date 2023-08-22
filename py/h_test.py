@@ -202,6 +202,9 @@ def h_kw_test(dataset_name, group1_data, group2_data):
     # H = round(H, 6)
     # p_value = round(p_value, 6)
 
+    # Create a list of results
+    results = []
+
     # Print the test statistic (H) and p-value
     print("[INFO] Test statistic (H):", H)
     print("[INFO] p-value:", p_value)
@@ -219,8 +222,8 @@ def h_kw_test(dataset_name, group1_data, group2_data):
     kw_res = {"H": f"{H:.4e}", "p-value": f"{p_value:.4e}",
               "alpha": alpha, "H0": accepted}
 
-    # Create data frame
-    df_hkw = pd.DataFrame([kw_res])
+    # Add results
+    results.append(kw_res)
 
     # Check the significance level to determine if the null hypothesis is rejected
     alpha = 0.01  # Significance level
@@ -234,7 +237,12 @@ def h_kw_test(dataset_name, group1_data, group2_data):
     # Create dictionary with results
     kw_res = {"H": f"{H:.4e}", "p-value": f"{p_value:.4e}",
               "alpha": alpha, "H0": accepted}
-    df_hkw = df_hkw.append(kw_res, ignore_index=True)
+
+    # Add results
+    results.append(kw_res)
+
+    # Create the DataFrame 
+    df_hkw = pd.DataFrame(results)
 
     # Add new results of Kruskal-Wallis Test
     res_path = get_path('results')
