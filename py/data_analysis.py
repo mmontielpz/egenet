@@ -74,11 +74,7 @@ def save_data_info(dataset_name, data):
         "test_samples",
     ]
 
-    data_info = pd.DataFrame(columns=col_names)
-
-    print(data_info)
-
-    new_values = [
+    data = [
         dataset_classes,
         dataset_samples,
         train_samples,
@@ -86,9 +82,11 @@ def save_data_info(dataset_name, data):
         test_samples,
     ]
 
-    data_info = data_info.append(
-        pd.Series(new_values, index=col_names), ignore_index=True
-    )
+    # Convert the lists into a dictionary for the single row
+    data_dict = {col: val for col, val in zip(col_names, data)}
+
+    # Create a DataFrame with a single row
+    data_info = pd.DataFrame([data_dict])
 
     # Getting samples by class for the dataset, validation and test sets
     dataset_samples = count_samples(dataset_name, data_dataset)
@@ -113,27 +111,10 @@ def save_data_info(dataset_name, data):
     col_names = ["class_id", "samples"]
 
     # Create dataframes
-    dataset_info = pd.DataFrame(columns=col_names)
-    train_info = pd.DataFrame(columns=col_names)
-    valid_info = pd.DataFrame(columns=col_names)
-    test_info = pd.DataFrame(columns=col_names)
-
-    # Saving data to dataframe
-    dataset_info = dataset_info.append(
-        pd.DataFrame(dataset_samples, columns=col_names), ignore_index=True
-    )
-
-    train_info = train_info.append(
-        pd.DataFrame(train_samples, columns=col_names), ignore_index=True
-    )
-
-    valid_info = valid_info.append(
-        pd.DataFrame(valid_samples, columns=col_names), ignore_index=True
-    )
-
-    test_info = test_info.append(
-        pd.DataFrame(test_samples, columns=col_names), ignore_index=True
-    )
+    dataset_info = pd.DataFrame(dataset_samples, columns=col_names)
+    train_info = pd.DataFrame(train_samples, columns=col_names)
+    valid_info = pd.DataFrame(valid_samples, columns=col_names)
+    test_info = pd.DataFrame(test_samples, columns=col_names)
 
     # Write to csv files
     csv_file = get_path("results") + dataset_name + "_data_info.csv"

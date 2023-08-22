@@ -1,5 +1,7 @@
 import pathmagic
 
+from modules.packages import *
+
 from config import map_gtsrb_class_by_name
 from config import map_lisa_class_by_name
 
@@ -35,15 +37,20 @@ def plot_class_distribution(class_samples, base_color, fig_name):
     fig_size_h = 10
     label_size = 20
 
-    # Find the index of the highest value
-    highest_index = np.argmax(class_samples.values())
+    # Convert dict values to numpy array
+    class_keys = list(class_samples.keys())
+    class_samples = np.array(list(class_samples.values()))
 
-    colors = ["gray"] * len(class_samples.values())
-    colors[highest_index] = "blue"  # You can replace 'blue' with the desired color
+    highest_index = np.argmax(class_samples)
+    lowest_index = np.argmin(class_samples)
+
+    colors = ["gray"] * len(class_samples)
+    colors[highest_index] = "green"  # You can replace 'blue' with the desired color
+    colors[lowest_index] = "blue"  # You can replace 'blue' with the desired color
 
     # Plot the class distribution
     plt.figure(figsize=(fig_size_w, fig_size_h))
-    plt.bar(class_samples.keys(), class_samples.values(), color=colors)
+    plt.bar(class_keys, class_samples, color=colors)
     plt.xlabel("Class Labels", fontsize=font_size)
     plt.ylabel("Number of Samples", fontsize=font_size)
 
@@ -51,7 +58,7 @@ def plot_class_distribution(class_samples, base_color, fig_name):
     plt.grid(True)
 
     # Plot red dashed line at y=100
-    plt.axhline(y=100, color="red", linestyle="--")
+    plt.axhline(y=100, color="red", linewidth=3, linestyle="--")
 
     plt.draw()
     plt.savefig(fig_name + ".svg", format="svg", dpi=300)
