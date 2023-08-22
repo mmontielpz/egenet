@@ -45,9 +45,6 @@ assert pathmagic
 
 def top_accs(dataset_name):
 
-    col_names = ["Top-N", "Accuracy"]
-    df_accs = pd.DataFrame(columns=col_names)
-
     # Load dataset
     datasets = load_dataset(cfg)
 
@@ -79,6 +76,12 @@ def top_accs(dataset_name):
     # def compute_tot_accuracy(self):
     acc_1 = compute_topn_accuracy(model, dataloader, k=1)
     acc_5 = compute_topn_accuracy(model, dataloader, k=5)
+
+    # Create DataFrames
+
+    col_names = ["Top-N", "Accuracy"]
+    df_accs = pd.DataFrame(columns=col_names)
+
 
     # Append data
     df_accs = df_accs.append(pd.DataFrame(

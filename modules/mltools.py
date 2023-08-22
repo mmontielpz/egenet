@@ -1,68 +1,15 @@
 import pathmagic
 
-from config import map_class
-
-import sys
-import math
-import torch
-import shutil
-import random
-import numpy as np
-import pandas as pd
-
-import torch.nn as nn
-import torch.cuda as cuda
-import torch.optim as optim
-import albumentations as A
-
-from os import path
-from tqdm import tqdm
-
-from torch.utils.data import DataLoader
-from albumentations.pytorch import ToTensorV2
-from balanced_loss import Loss
+from modules.packages import *
 
 from modules.dataset import TSDataset
 from modules.metrics import Metrics
-
-from modules.utils import (
-    get_path, get_major_minor_classes,
-    count_samples, get_num_classes
-)
+from modules.utils import get_path
 
 assert pathmagic
 
 # Define the maximum gradient norm
 MAX_GRAD_NORM = 1.0
-
-
-
-class Transforms:
-    def __init__(self, img_size):
-
-        ops = [A.Resize(img_size, img_size),
-               A.Normalize(mean=[0.485, 0.456, 0.406],
-                           std=[0.229, 0.224, 0.225],)]
-
-        ops.append(ToTensorV2())
-
-        self.transforms = A.Compose(ops)
-
-    def __call__(self, image, *args, **kwags):
-        return self.transforms(image=np.array(image))
-
-
-def get_sample(data, idx, show=True):
-
-    # Extract data
-    x, y = data[idx]
-
-    if show:
-        x = inv_norm(x)
-        x = torch.permute(x, (1, 2, 0))
-        x = np.array(x)
-
-    return x, y
 
 
 # TODO: Filter by class name (is more faster and easier)
@@ -121,46 +68,6 @@ def get_random_samples(dataset_name, data, n_samples):
     return rand_samples
 
 
-def get_specific_sample(dataset_name, class_name, data):
-
-    # Map class by name
-    class_id = map_class(dataset_name, "name", class_name)
-
-    # Search sample
-    idx = 0
-
-    label = class_id + 1
-    while class_id != label:
-
-        # Get one sample from data
-        img, label = get_sample(data, idx)
-        print(f"Search for class {class_name} with id {class_id}, and found {label}")
-
-        # Next sample
-        idx += 1
-
-    return img, label
-
-
-def topk_samples(cfg, topk=5):
-
-    # Getting dataset path
-    data_path = get_path("data")
-    dataset_path = data_path + cfg.DATASET.NAME + "/"
-    csv_file = dataset_path + "gt_test.csv"
-
-    # Reading csv file
-    df_dataset = pd.read_csv(csv_file, sep=";", engine="python")
-
-    # Getting samples by class
-    class_samples = count_samples(cfg.DATASET.NAME, df_dataset)
-
-    # Getting topk samples
-    minor_samples, major_samples = get_major_minor_classes(class_samples,
-                                                           topk)
-
-    return minor_samples, major_samples
-
 
 def inv_norm(tensor):
     mean = (0.485, 0.456, 0.406)
@@ -169,10 +76,6 @@ def inv_norm(tensor):
     for t, m, s in zip(tensor, mean, std):
         t.mul_(s).add_(m)
     return tensor
-
-
-def crop_img(img, x1, x2, y1, y2):
-    return img[y1:y2, x1:x2]
 
 
 def save_ckp(state, is_best, ckp_path, best_model_path):
@@ -200,6 +103,21 @@ def save_ckp(state, is_best, ckp_path, best_model_path):
     else:
         # Save checkpoint data to the path given
         torch.save(state, ckp_path)
+
+
+class Transforms:
+    def __init__(self, img_size):
+
+        ops = [A.Resize(img_size, img_size),
+               A.Normalize(mean=[0.485, 0.456, 0.406],
+                           std=[0.229, 0.224, 0.225],)]
+
+        ops.append(ToTensorV2())
+
+        self.transforms = A.Compose(ops)
+
+    def __call__(self, image, *args, **kwags):
+        return self.transforms(image=np.array(image))
 
 
 def load_dataset(cfg):

@@ -4,13 +4,7 @@ Script to train model for Traffic Sign Dataset
 
 import pathmagic
 
-import os
-import gc
-import sys
-import logging
-import argparse
-
-import torch.cuda as cuda
+from modules.packages import *
 
 from config import (
     cfg, map_gtsrb_class_by_id, map_lisa_class_by_id
