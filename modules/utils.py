@@ -31,6 +31,42 @@ def crop_img(img, x1, x2, y1, y2):
     return img[y1:y2, x1:x2]
 
 
+def get_path(path_name):
+    workspace_path = pathlib.Path().absolute()
+    workspace_path = workspace_path.parent
+    workspace_path = str(workspace_path)
+    workspace_path = workspace_path + "/" + path_name + "/"
+    return workspace_path
+
+
+def count_samples(dataset_name, data_frame):
+    if (
+        not dataset_name.lower() == "gtsrb"
+        and not dataset_name.lower() == "lisac"
+        and not dataset_name.lower() == "lisad"
+    ):
+        raise ValueError(f"{dataset_name} doesn't found")
+
+    # Get samples by class id
+    min_class_id = data_frame["label"].min()
+    max_class_id = data_frame["label"].max()
+
+    classes = {}
+
+    # Count samples by class
+    for class_id in range(min_class_id, max_class_id + 1):
+        # Get samples by class
+        class_samples = data_frame.loc[data_frame["label"] == class_id]
+
+        # Append class samples
+        class_samples = class_samples["label"].tolist()
+
+        # Get the numb of samples
+        classes[class_id] = len(class_samples)
+
+    return classes
+
+
 def get_num_classes(dataset_name):
     if dataset_name.lower() == "gtsrb":
         num_classes = 43
@@ -42,6 +78,18 @@ def get_num_classes(dataset_name):
         raise ValueError(f"{dataset_name} doesn't exists")
 
     return num_classes
+
+
+def _init_logger(logger_name):
+    logger = logging.getLogger(logger_name)
+    logger.setLevel(logging.INFO)
+    handler = logging.StreamHandler(sys.stderr)
+    handler.setLevel(logging.INFO)
+    formatter = logging.Formatter(
+        "%(asctime)-15s:%(levelname)s:%(module)s.py:%(message)s"
+    )
+    handler.setFormatter(formatter)
+    logger.addHandler(handler)
 
 
 def split_data(dataset_name, df, test_size):

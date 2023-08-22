@@ -1,14 +1,10 @@
-'''
+"""
 Script to get data analysis of Traffic Sign Dataset
-'''
+"""
 
 import pathmagic
 
-import os
-import logging
-import argparse
-
-import pandas as pd
+from modules.packages import *
 
 from modules.utils import _init_logger, get_path, count_samples
 from modules.vis import plot_clear, plot_class_distribution
@@ -18,9 +14,8 @@ assert pathmagic
 
 
 def read_data(dataset_name):
-
     # Read dataset csv file
-    dataset_path = get_path('data') + dataset_name + '/'
+    dataset_path = get_path("data") + dataset_name + "/"
 
     # Create csv file name
     csv_dataset = dataset_path + "gt_dataset.csv"
@@ -44,16 +39,14 @@ def read_data(dataset_name):
 
 
 def get_data_info(data):
-
     # Get total classes and tot samples
-    num_classes = len(data['label'].unique())
+    num_classes = len(data["label"].unique())
     num_samples = len(data.index)
 
     return num_classes, num_samples
 
 
 def save_data_info(dataset_name, data):
-
     # Extracting data
     data_dataset = data["dataset"]
     data_train = data["train"]
@@ -73,16 +66,29 @@ def save_data_info(dataset_name, data):
     test_classes, test_samples = get_data_info(data_test)
 
     # Create data frame
-    col_names = ['dataset_classes', 'dataset_samples',
-                 'train_samples', 'valid_samples', 'test_samples']
+    col_names = [
+        "dataset_classes",
+        "dataset_samples",
+        "train_samples",
+        "valid_samples",
+        "test_samples",
+    ]
 
     data_info = pd.DataFrame(columns=col_names)
 
+    print(data_info)
+
+    new_values = [
+        dataset_classes,
+        dataset_samples,
+        train_samples,
+        valid_samples,
+        test_samples,
+    ]
+
     data_info = data_info.append(
-        pd.DataFrame(
-            [[dataset_classes, dataset_samples,
-              train_samples, valid_samples, test_samples]],
-            columns=col_names), ignore_index=True)
+        pd.Series(new_values, index=col_names), ignore_index=True
+    )
 
     # Getting samples by class for the dataset, validation and test sets
     dataset_samples = count_samples(dataset_name, data_dataset)
@@ -104,7 +110,7 @@ def save_data_info(dataset_name, data):
     test_samples = [list(e) for e in test_samples]
 
     # Create data frames
-    col_names = ['class_id', 'samples']
+    col_names = ["class_id", "samples"]
 
     # Create dataframes
     dataset_info = pd.DataFrame(columns=col_names)
@@ -114,63 +120,66 @@ def save_data_info(dataset_name, data):
 
     # Saving data to dataframe
     dataset_info = dataset_info.append(
-        pd.DataFrame(dataset_samples, columns=col_names), ignore_index=True)
+        pd.DataFrame(dataset_samples, columns=col_names), ignore_index=True
+    )
 
     train_info = train_info.append(
-        pd.DataFrame(train_samples, columns=col_names), ignore_index=True)
+        pd.DataFrame(train_samples, columns=col_names), ignore_index=True
+    )
 
     valid_info = valid_info.append(
-        pd.DataFrame(valid_samples, columns=col_names), ignore_index=True)
+        pd.DataFrame(valid_samples, columns=col_names), ignore_index=True
+    )
 
     test_info = test_info.append(
-        pd.DataFrame(test_samples, columns=col_names), ignore_index=True)
+        pd.DataFrame(test_samples, columns=col_names), ignore_index=True
+    )
 
     # Write to csv files
-    csv_file = get_path('results') + dataset_name + "_data_info.csv"
+    csv_file = get_path("results") + dataset_name + "_data_info.csv"
     data_info.to_csv(csv_file, index=False)
 
-    csv_file = get_path('results') + dataset_name + "_dataset_info.csv"
+    csv_file = get_path("results") + dataset_name + "_dataset_info.csv"
     dataset_info.to_csv(csv_file, index=False)
 
-    csv_file = get_path('results') + dataset_name + "_train_info.csv"
+    csv_file = get_path("results") + dataset_name + "_train_info.csv"
     train_info.to_csv(csv_file, index=False)
 
-    csv_file = get_path('results') + dataset_name + "_valid_info.csv"
+    csv_file = get_path("results") + dataset_name + "_valid_info.csv"
     valid_info.to_csv(csv_file, index=False)
 
-    csv_file = get_path('results') + dataset_name + "_test_info.csv"
+    csv_file = get_path("results") + dataset_name + "_test_info.csv"
     test_info.to_csv(csv_file, index=False)
 
 
 def main(args):
-
     # Cleaning screen
     os.system("clear")
 
     # Create logger
-    _init_logger('data_analysis')
-    _logger = logging.getLogger('data_analysis')
-    _logger.info('Data analysis started')
+    _init_logger("data_analysis")
+    _logger = logging.getLogger("data_analysis")
+    _logger.info("Data analysis started")
 
     # Read data
     dataset_name = args.dataset_name
     data = read_data(dataset_name)
-    _logger.info('Dataset read')
+    _logger.info("Dataset read")
 
     # Get and save data info
     save_data_info(dataset_name, data)
 
     # Get samples by class
     class_samples = count_samples(dataset_name, data["dataset"])
-    _logger.info('Count samples by class')
+    _logger.info("Count samples by class")
 
     # Plot classes distribution
-    png_name = get_path('results') + dataset_name + "-class-dist"
+    png_name = get_path("results") + dataset_name + "-class-dist"
 
-    if dataset_name == 'lisaC':
+    if dataset_name == "lisaC":
         base_color = "#0652DD"
 
-    elif dataset_name == 'gtsrb':
+    elif dataset_name == "gtsrb":
         base_color = "#EA2027"
 
     else:
@@ -178,13 +187,14 @@ def main(args):
 
     plot_class_distribution(class_samples, base_color, png_name)
     plot_clear()
-    _logger.info('Plotting class distribution')
+    _logger.info("Plotting class distribution")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument('--dataset_name', type=str, default='lisaC',
-                        help='Specify dataset name')
+    parser.add_argument(
+        "--dataset_name", type=str, default="lisaC", help="Specify dataset name"
+    )
 
     args = parser.parse_args()
 
