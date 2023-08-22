@@ -2,9 +2,11 @@ import pathmagic
 
 from modules.packages import *
 
+from config import map_class
+
 from modules.dataset import TSDataset
 from modules.metrics import Metrics
-from modules.utils import get_path
+from modules.utils import get_path, get_num_classes
 
 assert pathmagic
 
@@ -12,7 +14,19 @@ assert pathmagic
 MAX_GRAD_NORM = 1.0
 
 
-# TODO: Filter by class name (is more faster and easier)
+def get_sample(data, idx, show=True):
+
+    # Extract data
+    x, y = data[idx]
+
+    if show:
+        x = inv_norm(x)
+        x = torch.permute(x, (1, 2, 0))
+        x = np.array(x)
+
+    return x, y
+
+
 def get_random_samples(dataset_name, data, n_samples):
 
     # Validate n samples >= dataset num classes

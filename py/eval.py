@@ -78,19 +78,13 @@ def top_accs(dataset_name):
     acc_5 = compute_topn_accuracy(model, dataloader, k=5)
 
     # Create DataFrames
-
     col_names = ["Top-N", "Accuracy"]
-    df_accs = pd.DataFrame(columns=col_names)
 
+    # Convert data to list of tuples
+    data = [("Top-1", acc_1), ("Top-5", acc_5)]
 
-    # Append data
-    df_accs = df_accs.append(pd.DataFrame(
-        [["Top-1", acc_1]],
-        columns=col_names), ignore_index=True)
-
-    df_accs = df_accs.append(pd.DataFrame(
-        [["Top-5", acc_5]],
-        columns=col_names), ignore_index=True)
+    # Create dataframes
+    df_accs = pd.DataFrame(data, columns=col_names)
 
     return df_accs
 
@@ -204,7 +198,9 @@ def get_inferences(eval_type, samples, dataset_name, png_name):
 def get_top_samples(dataset_name, num_samples=5):
 
     # Read dataset
-    dataset_path = "/workspace/nca2022/data/" + dataset_name + "/"
+    workspace_path = get_path("data")
+
+    dataset_path = workspace_path + dataset_name + "/"
     csv_dataset = dataset_path + "gt_dataset.csv"
     df_dataset = pd.read_csv(csv_dataset, sep=";", engine="python")
 
@@ -228,10 +224,7 @@ def get_top_samples(dataset_name, num_samples=5):
 
 
 def get_macro_res(test, samples, eval_type="minor"):
-
-    col_names = [eval_type, 'accuracy', 'mauroc', 'f1-score', 'prec', 'rec']
-    df_metrics = pd.DataFrame(columns=col_names)
-
+ 
     if eval_type.lower() != "all":
         # Getting samples type
         samples = samples[eval_type]
@@ -295,10 +288,21 @@ def get_macro_res(test, samples, eval_type="minor"):
     res["f1score"] = f1score
     res["mauroc"] = mauroc
 
-    # Append data
-    df_metrics = df_metrics.append(pd.DataFrame(
-        [[eval_type, acc, mauroc, f1score, prec, rec]],
-        columns=col_names), ignore_index=True)
+    # Create col names
+    col_names = ["eval", 'accuracy', 'mauroc', 'f1-score', 'prec', 'rec']
+
+    # Convert data to list of tuples
+    data = {
+            "eval": eval_type, 
+            "accuracy": acc, 
+            "mauroc": mauroc, 
+            "f1-score": f1score, 
+            "prec": prec, 
+            "rec": rec
+    }
+
+    # Create dataframe
+    df_metrics = pd.DataFrame([data.values()], columns=col_names)
 
     return df_metrics, class_accs
 
@@ -427,12 +431,13 @@ def get_results(cfg, logger):
     gen_res["test"] = test_metrics["f1score"]
 
     # Save general results
-    val_res = {"set": "valid", "f1-score": gen_res["valid"]}
-    df_res = pd.DataFrame([val_res])
+    col_names = ["set", "f1-score"]
+    res = [
+            {"set": "valid", "f1-score": gen_res["valid"]},
+            {"set": "test", "f1-score": gen_res["test"]}
+            ]
 
-    test_res = {"set": "test", "f1-score": gen_res["test"]}
-    df_res = df_res.append(test_res, ignore_index=True)
-
+    df_res = pd.DataFrame(res, columns=col_names)
     csv_metrics = results_name + "-gen-res-metrics.csv"
     df_res.to_csv(csv_metrics)
     logger.info('Generic results saved')
