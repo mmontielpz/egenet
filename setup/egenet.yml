@@ -1,4 +1,4 @@
-name: eswa23
+name: egenet
 channels:
   - defaults
 dependencies:
