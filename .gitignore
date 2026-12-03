@@ -139,5 +139,6 @@ train/
 *.pkl
 *.svg
 *.png
+!assets/*.png
 *.txt
 *.bak
